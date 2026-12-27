@@ -1,0 +1,14 @@
+{
+    "name": "RealDrive.Navigation",
+    "rootNamespace": "RealDrive.Navigation",
+    "references": [ "RealDrive.Core", "RealDrive.Traffic" ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

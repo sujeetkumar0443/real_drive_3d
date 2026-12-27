@@ -1,0 +1,46 @@
+using System;
+using RealDrive.Core;
+using RealDrive.Levels;
+using UnityEngine;
+
+namespace RealDrive.UI
+{
+    /// <summary>
+    /// What each main-menu button does. One hook method each, so later screens only change this file.
+    /// START goes to <see cref="PlayTarget"/> (the Mode Selection screen). SETTINGS opens the Settings screen, GARAGE the car selection. GET COINS and + open the Get Coins screen over the menu (MainMenuScreen). PRIVACY and RATE US show "COMING SOON" until their screens exist.
+    /// </summary>
+    public static class MainMenuFlow
+    {
+        public const string ComingSoon = "COMING SOON";
+        /// <summary>Scene START loads (through Loading): Mode Selection.</summary>
+        public static string PlayTarget = SceneNames.ModeSelection;
+        /// <summary>Quit action (tests replace it; Application.Quit does nothing in the editor).</summary>
+        public static Action Quit = DefaultQuit;
+
+        public static void ResetToDefault() { PlayTarget = SceneNames.ModeSelection; Quit = DefaultQuit; }
+
+        static void DefaultQuit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        public static bool OnPlay(ISceneLoader loader) { LevelSession.Selected = null; return LoadingFlow.Go(loader, PlayTarget); }
+        public static void OnPrivacy(ToastView toast) { toast.Show(ComingSoon); }
+        public static void OnRateUs(ToastView toast) { toast.Show(ComingSoon); }
+        /// <summary>BACK in the top bar: the profile screen (BACK there returns here).</summary>
+        public static bool OnBack(ISceneLoader loader) => ProfileFlow.OpenFromMenu(loader);
+        /// <summary>GARAGE: the Garage scene through Loading (BACK there returns to the menu).</summary>
+        public static bool OnGarage(ISceneLoader loader) => LoadingFlow.Go(loader, SceneNames.Garage);
+        /// <summary>The Daily Reward as a scene of its own (BACK returns here). The menu uses it only when it has no pop-up prefab.</summary>
+        public static bool OnDailyReward(ISceneLoader loader) => DailyFlow.OpenFromMenu(loader);
+        /// <summary>SETTINGS: the Settings scene through Loading (BACK there returns to the menu).</summary>
+        public static bool OnSettings(ISceneLoader loader) => SettingsFlow.OpenFromMenu(loader);
+        /// <summary>Opens the profile screen (BACK there returns here). Nothing is deleted.</summary>
+        public static bool OnSwitchProfile(ISceneLoader loader) => ProfileFlow.OpenFromMenu(loader);
+    }
+}
+

@@ -1,0 +1,33 @@
+# Unity generated folders (project root only)
+/Library/
+/Library_old_*/
+/Temp/
+/Obj/
+/Build/
+/Builds/
+/Logs/
+/UserSettings/
+/MemoryCaptures/
+/.utmp/
+/Assets_changed/
+/Packages_changed/
+/ProjectSettings_changed/
+
+# Editors and tools
+.vs/
+.vscode/
+.code-review-graph/
+__pycache__/
+*.csproj
+*.sln
+*.slnx
+
+# Builds
+*.apk
+*.aab
+
+# Signing keys and secrets
+*.keystore
+*.jks
+.env
+google-services.json

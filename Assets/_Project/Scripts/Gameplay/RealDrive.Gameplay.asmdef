@@ -1,0 +1,14 @@
+{
+    "name": "RealDrive.Gameplay",
+    "rootNamespace": "RealDrive.Gameplay",
+    "references": ["Unity.TextMeshPro","RealDrive.Core", "RealDrive.Ads", "RealDrive.Levels", "RealDrive.Navigation","RealDrive.Vehicles","RealDrive.World","RealDrive.UI","RealDrive.Audio","RealDrive.CameraSystem","RealDrive.Traffic","RealDrive.Passengers","RealDrive.Crowd","Unity.RenderPipelines.Universal.Runtime"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,14 @@
+{
+    "name": "RealDrive.Levels",
+    "rootNamespace": "RealDrive.Levels",
+    "references": [ "RealDrive.Core" ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

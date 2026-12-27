@@ -1,0 +1,14 @@
+{
+    "name": "RealDrive.Editor",
+    "rootNamespace": "RealDrive.EditorTools",
+    "references": ["RealDrive.Core", "RealDrive.Levels", "RealDrive.Navigation", "Unity.TextMeshPro","RealDrive.UI","RealDrive.Gameplay","Unity.InputSystem","RealDrive.Vehicles","RealDrive.CameraSystem","RealDrive.Audio","RealDrive.World","RealDrive.Traffic","RealDrive.Passengers","RealDrive.Crowd"],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

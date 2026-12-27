@@ -1,0 +1,10 @@
+<!-- PROMPT_65: Google UMP (consent form). Read by the External Dependency Manager. Only the UMP library, not the Google Mobile Ads Unity plugin. -->
+<dependencies>
+  <androidPackages>
+    <androidPackage spec="com.google.android.ump:user-messaging-platform:4.0.0">
+      <repositories>
+        <repository>https://maven.google.com/</repository>
+      </repositories>
+    </androidPackage>
+  </androidPackages>
+</dependencies>

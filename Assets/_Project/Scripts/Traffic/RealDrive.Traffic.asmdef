@@ -1,0 +1,14 @@
+{
+    "name": "RealDrive.Traffic",
+    "rootNamespace": "RealDrive.Traffic",
+    "references": ["RealDrive.Core","RealDrive.World","RealDrive.Vehicles"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

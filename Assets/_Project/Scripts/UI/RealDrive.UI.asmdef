@@ -1,0 +1,14 @@
+{
+    "name": "RealDrive.UI",
+    "rootNamespace": "RealDrive.UI",
+    "references": ["RealDrive.Core", "RealDrive.Levels", "RealDrive.Navigation", "Unity.TextMeshPro", "RealDrive.Traffic","RealDrive.Vehicles","Unity.ugui","Unity.InputSystem"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
