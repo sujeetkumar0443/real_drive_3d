@@ -88,6 +88,8 @@ namespace RealDrive.Core
         void OpenPrivacy();
         bool CanOpenTestSuite { get; }
         void OpenTestSuite();
+        /// <summary>Five lines for the Sound Test panel of test builds: consent and start, then the four ads.</summary>
+        string StatusText();
     }
 
     /// <summary>The one place where the game reaches its ad service. Without a service (tests, no IDs in a release) every way goes on without ads.</summary>

@@ -36,7 +36,7 @@ namespace RealDrive.UI
 
         /// <summary>START, DAILY REWARD, GARAGE: the only three buttons with the light sweep.</summary>
         public UIButton[] ShimmerButtons => new[] { playButton, dailyButton, garageButton };
-        public UIButton[] ComingSoonButtons => new[] { privacyButton, rateButton };
+        public UIButton[] ComingSoonButtons => new[] { rateButton };
         public bool QuitPopupOpen => quitPopup != null && quitPopup.gameObject.activeSelf;
         public DailyRewardScreen DailyPopup => _dailyPopup;
         /// <summary>The Get Coins screen (made the first time it is opened, then kept).</summary>

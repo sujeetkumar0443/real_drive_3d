@@ -19,16 +19,18 @@ namespace RealDrive.Core
         public const float RewardGrace = 3f;
         /// <summary>Taps right after an ad was closed belong to the ad, not to the screen behind it.</summary>
         public const float InputPause = 0.3f;
+        /// <summary>No video after this time: the screens stop saying "loading". Loading goes on behind it.</summary>
+        public const float SlowVideo = 30f;
         static readonly float[] Backoff = { 10f, 20f, 40f, 60f };
 
         /// <summary>UTC seconds. Tests replace it.</summary>
         public Func<double> Clock = () => (DateTime.UtcNow - new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
-        /// <summary>A quiet menu is open, so the consent form may appear. Never over Splash, Loading or while driving.</summary>
+        /// <summary>A quiet menu is open, so the consent form may appear. Never over Splash, Loading, the privacy popup or while driving.</summary>
         public Func<bool> MenuOpen = DefaultMenuOpen;
         /// <summary>One line for every full-screen decision: where an ad opened, where it was skipped and why.</summary>
         public event Action<AdPlacement, AdDecision> Decided;
 
-        sealed class Loader { public bool loading, ready, failed; public int failures; public float retryIn = -1f; }
+        sealed class Loader { public bool loading, ready, failed; public int failures; public float retryIn = -1f; public string error; }
         sealed class FullScreen
         {
             public AdFormat format; public AdPlacement placement; public bool displayed, closed, rewarded, returned; public float age, sinceReturn, sinceClose;
@@ -44,7 +46,8 @@ namespace RealDrive.Core
         readonly InterstitialPolicy _policy;
 
         FullScreen _full; bool _frozen, _pauseBefore; float _scaleBefore, _volumeBefore;
-        bool _started, _starting, _asking, _formOpen, _formTried, _hold; float _startRetry = -1f, _askRetry = -1f, _inputPause, _formAge, _formReturn = -1f; int _startFailures, _askFailures;
+        bool _begun, _started, _starting, _asking, _formOpen, _formTried, _hold; float _startRetry = -1f, _askRetry = -1f, _inputPause, _formAge, _formReturn = -1f; int _startFailures, _askFailures;
+        float _noVideoFor; string _startError, _consentState = "not asked yet";
 
         public InterstitialPolicy Policy => _policy;
         public bool IsTest => _provider.IsTest;
@@ -52,7 +55,7 @@ namespace RealDrive.Core
         public bool FullScreenOpen => _full != null && !_full.closed;
         public bool InputBlocked => FullScreenOpen || _formOpen || _inputPause > 0f;
         public bool RewardedReady => _started && _load[(int)AdFormat.Rewarded].ready && _provider.IsReady(AdFormat.Rewarded);
-        public bool RewardedFailed => _load[(int)AdFormat.Rewarded].failed || _startFailures > 0 || _askFailures > 0;
+        public bool RewardedFailed => _load[(int)AdFormat.Rewarded].failed || _startFailures > 0 || _askFailures > 0 || _noVideoFor > SlowVideo;
         public bool IsOn(AdPlacement p) => _config.IsOn(p);
 
         public AdsService(AdsConfig config, IAdProvider provider, IConsentProvider consent, ISaveService save)
@@ -65,20 +68,22 @@ namespace RealDrive.Core
         static bool DefaultMenuOpen()
         {
             string s = SceneManager.GetActiveScene().name;
-            return !SceneNames.IsWorld(s) && s != SceneNames.Splash && s != SceneNames.Loading && s != SceneNames.Bootstrap && LoadingIdle();
+            return !SceneNames.IsWorld(s) && s != SceneNames.Splash && s != SceneNames.Loading && s != SceneNames.Privacy && s != SceneNames.Bootstrap && LoadingIdle();
         }
         static bool LoadingIdle() => GameServices.Instance == null || !GameServices.Instance.TryGet(out ISceneLoader l) || !l.IsLoading;
 
         // ------------------------------------------------------------------ start: consent, SDK, ads
-        /// <summary>Asks for consent and starts the SDK as soon as that is allowed. Returns at once.</summary>
-        public void Begin() { if (_consent == null) StartProvider(); else AskConsent(); }
+        /// <summary>Asks for consent and starts the SDK as soon as that is allowed. Returns at once. Until this call the service touches neither SDK (PROMPT_69: it comes after ACCEPT, see <see cref="PrivacyGate"/>); a second call does nothing.</summary>
+        public void Begin() { if (_begun) return; _begun = true; if (_consent == null) StartProvider(); else AskConsent(); }
 
         void AskConsent()
         {
             if (_asking) return; _asking = true;
-            Safe("consent", () => _consent.Request(ok => { _asking = false; if (ok) _askFailures = 0; else if (!_consent.CanRequestAds) _askRetry = Next(ref _askFailures); AfterConsent(); }), () => { _asking = false; _askRetry = Next(ref _askFailures); });
+            Safe("consent", () => _consent.Request(ok => { _asking = false; if (ok) _askFailures = 0; else if (!_consent.CanRequestAds) _askRetry = Next(ref _askFailures); ConsentSeen(ok ? "answered" : "question failed"); AfterConsent(); }), () => { _asking = false; _askRetry = Next(ref _askFailures); ConsentSeen("question failed"); });
             AfterConsent();   // allowed since an earlier start: do not wait for the answer
         }
+
+        void ConsentSeen(string what) { _consentState = what + (_consent.CanRequestAds ? ", ads allowed" : ", ads NOT allowed") + (_consent.FormRequired ? ", form needed" : ""); AdLog.Line("consent: " + _consentState); }
 
         void AfterConsent() { if (_consent.CanRequestAds) StartProvider(); Ads.RaiseChanged(); }
 
@@ -117,12 +122,13 @@ namespace RealDrive.Core
             var l = _load[(int)m.f];
             switch (m.e)
             {
-                case AdEvent.Initialized: if (_started) return; _starting = false; _started = true; _startFailures = 0; for (int i = 0; i < 4; i++) Load((AdFormat)i); break;
-                case AdEvent.InitFailed: if (_started) return; _starting = false; _startRetry = Next(ref _startFailures); Debug.Log("[Ads] start failed: " + m.info); break;
-                case AdEvent.Loaded: l.loading = false; l.ready = true; l.failed = false; l.failures = 0; l.retryIn = -1f; break;
+                case AdEvent.Initialized: if (_started) return; _starting = false; _started = true; _startFailures = 0; _startError = null; AdLog.Line("LevelPlay start: ok"); for (int i = 0; i < 4; i++) Load((AdFormat)i); break;
+                case AdEvent.InitFailed: if (_started) return; _starting = false; _startRetry = Next(ref _startFailures); _startError = AdLog.OneLine(m.info); AdLog.Line("LevelPlay start: failed: " + _startError); break;
+                case AdEvent.Loaded: l.loading = false; l.ready = true; l.failed = false; l.failures = 0; l.retryIn = -1f; l.error = null; AdLog.Line("load " + m.f + ": ok"); break;
                 case AdEvent.LoadFailed:
+                    l.error = AdLog.OneLine(m.info); AdLog.Line("load " + m.f + ": failed: " + l.error);
                     l.loading = false; if (l.ready && m.f <= AdFormat.Banner) return;   // a failed refresh: the SDK keeps the old picture and tries again itself
-                    l.ready = false; l.failed = true; l.retryIn = Next(ref l.failures); Debug.Log("[Ads] load failed " + m.f + ": " + m.info); break;
+                    l.ready = false; l.failed = true; l.retryIn = Next(ref l.failures); break;
                 case AdEvent.Displayed:
                     if (m.f <= AdFormat.Banner) return;
                     if (_full == null) { _full = new FullScreen { format = m.f }; Freeze(); }   // it came after the safety time: the screen has gone on, but time and sound stop until it is closed
@@ -187,7 +193,7 @@ namespace RealDrive.Core
         {
             var f = _full; if (f == null) return false; _full = null; Unfreeze(); if (!f.closed) _inputPause = InputPause;
             if (f.displayed && !f.closed) { _policy.FullScreenSeen(Clock()); SaveState(); }
-            if (_started) Load(f.format);
+            if (_started) Load(f.format); _noVideoFor = 0f;
             bool ok = false;
             if (f.proceed != null) { ok = f.proceed(); if (!ok) _hold = false; }   // the wanted screen loads now; its scene lets the square ads show again
             else { _hold = false; if (f.rewarded) f.onRewarded?.Invoke(); else f.onFailed?.Invoke(); }
@@ -218,19 +224,29 @@ namespace RealDrive.Core
         public bool PrivacyNeeded => _consent != null && _consent.PrivacyOptionsRequired;
         public void OpenPrivacy() { if (_formOpen || _full != null || !PrivacyNeeded) return; OpenForm(done => _consent.ShowPrivacyOptions(done)); }
         void OpenForm(Action<Action> show) { _formOpen = true; _formAge = 0f; _formReturn = -1f; HideViews(); Safe("form", () => show(FormDone), FormDone); }
-        void FormDone() { if (!_formOpen) return; _formOpen = false; _inputPause = InputPause; AfterConsent(); }
+        void FormDone() { if (!_formOpen) return; _formOpen = false; _inputPause = InputPause; ConsentSeen("form closed"); AfterConsent(); }
 
         public bool CanOpenTestSuite => _started && _provider.CanOpenTestSuite;
         public void OpenTestSuite() { if (CanOpenTestSuite) Safe("test suite", _provider.OpenTestSuite, null); }
 
+        public string StatusText()
+        {
+            var s = new System.Text.StringBuilder("ADS     consent: ").Append(_consent == null ? "not used here" : _consentState).Append("     LevelPlay started: ").Append(IsTest ? "no, drawn test ads of the Editor" : _started ? "yes" : _startError != null ? "no, " + _startError : "no");
+            for (int i = 0; i < 4; i++) { var l = _load[i]; s.Append('\n').Append((AdFormat)i).Append(": ").Append(l.ready ? "loaded" : l.error != null ? "last error: " + l.error : l.loading ? "loading" : "not asked yet"); }
+            return s.ToString();
+        }
+
         // ------------------------------------------------------------------ every frame
         public void Tick(float dt)
         {
+            if (!_begun) return;
             dt = Mathf.Min(dt, 0.5f);   // the first frame after a real ad or a phone call: that time was not spent in the game
             _consent?.Tick(); _provider.Tick(dt); Drain();
             if (_inputPause > 0f) _inputPause -= dt;
 
             if (_full != null) TickFull(dt);
+            if (_load[(int)AdFormat.Rewarded].ready) _noVideoFor = 0f;
+            else if (_full == null && _noVideoFor <= SlowVideo && (_noVideoFor += dt) > SlowVideo) Ads.RaiseChanged();
             if (_startRetry >= 0f && (_startRetry -= dt) < 0f) StartProvider();
             if (_askRetry >= 0f && (_askRetry -= dt) < 0f) AskConsent();
             if (_started) for (int i = 0; i < 4; i++) if (_load[i].retryIn >= 0f && (_load[i].retryIn -= dt) < 0f) Load((AdFormat)i);

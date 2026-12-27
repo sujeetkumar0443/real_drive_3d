@@ -54,7 +54,7 @@ namespace RealDrive.EditorTools
         }
 
         /// <summary>Approved picture left, game right, both 960 wide.</summary>
-        static void Compare(string left, string right, string output)
+        internal static void Compare(string left, string right, string output)
         {
             var a = new Texture2D(2, 2); a.LoadImage(File.ReadAllBytes(left)); var b = new Texture2D(2, 2); b.LoadImage(File.ReadAllBytes(right)); const int W = 960; int ha = Mathf.RoundToInt(W * a.height / (float)a.width), hb = Mathf.RoundToInt(W * b.height / (float)b.width), h = Mathf.Max(ha, hb);
             var all = new Texture2D(W * 2 + 12, h, TextureFormat.RGB24, false); all.SetPixels(new Color[all.width * h]); all.SetPixels(0, h - ha, W, ha, Small(a, W, ha)); all.SetPixels(W + 12, h - hb, W, hb, Small(b, W, hb)); all.Apply(); File.WriteAllBytes(output, all.EncodeToPNG());

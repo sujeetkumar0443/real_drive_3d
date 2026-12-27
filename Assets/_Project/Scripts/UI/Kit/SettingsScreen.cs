@@ -364,7 +364,7 @@ namespace RealDrive.UI
 
         void OnDestroy() => Ads.Changed -= RefreshAdPrivacy;
 
-        void OnPrivacy() { if (!AppLinks.OpenPrivacy()) toast.Show(SettingsFlow.LinkNotSet); }
+        void OnPrivacy() => SettingsFlow.OpenPrivacy(toast);
         void OnRate() { if (!AppLinks.OpenRate()) toast.Show(SettingsFlow.LinkNotSet); }
 
         /// <summary>X, BACK and Android Back: leave without saving.</summary>

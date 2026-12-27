@@ -21,6 +21,8 @@ namespace RealDrive.Core
         public static bool IsWorld(string scene) => scene == WorldTest || scene == MegaCity;
         public const string Splash = "Splash";
         public const string Loading = "Loading";
+        /// <summary>PROMPT_69: the privacy popup, only until ACCEPT.</summary>
+        public const string Privacy = "Privacy";
         public const string Country = "Country";
         public const string Profile = "Profile";
         public const string Gender = "Gender";

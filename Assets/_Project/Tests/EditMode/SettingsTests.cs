@@ -114,9 +114,10 @@ namespace RealDrive.Tests
             s.SetVibrationOn(true); Assert.IsFalse(Haptics.Vibrate(0)); Assert.AreEqual(1, Haptics.RequestCount);
         }
 
-        [Test] public void AppLinks_NoInventedUrl_AndRateLinkFromTheIdentifier()
+        [Test] public void AppLinks_PrivacyIsTheOwnersPage_AndRateLinkFromTheIdentifier()
         {
-            Assert.AreEqual("", AppLinks.PrivacyPolicyUrl, "no URL is invented");
+            Assert.AreEqual("https://sites.google.com/view/real-drive-3d/home", AppLinks.PrivacyPolicyUrl); Assert.AreEqual(AppLinks.PrivacyPolicyUrl, AppLinks.PrivacyUrl);
+            Assert.AreEqual(Uri.UriSchemeHttps, new Uri(AppLinks.PrivacyPolicyUrl).Scheme);
             Assert.AreEqual("market://details?id=com.x.y", AppLinks.RateMarketUrl("com.x.y")); Assert.AreEqual("https://play.google.com/store/apps/details?id=com.x.y", AppLinks.RateWebUrl("com.x.y"));
             Assert.IsFalse(AppLinks.Open("")); Assert.IsFalse(AppLinks.Open(null));
         }
@@ -362,13 +363,23 @@ namespace RealDrive.Tests
         }
 
         // ------------------------------------------------------------------ links
-        [Test] public void PrivacyAndRate_ShowLinkNotSetYet_WhenTheUrlIsEmptyOrInTheEditor()
+        [Test] public void PrivacyAndRate_ShowAToast_WhenTheUrlIsEmptyOrInTheEditor()
         {
             var s = Make(new FakeLoader());
-            s.privacyButton.Click(); Assert.IsTrue(s.toast.IsShowing); Assert.AreEqual("LINK NOT SET YET", s.toast.text.text);
+            s.privacyButton.Click(); Assert.IsTrue(s.toast.IsShowing); Assert.AreEqual("PAGE COULD NOT BE OPENED", s.toast.text.text, "the address is set, but the Editor opens nothing");
             s.toast.Hide(); s.rateButton.Click(); Assert.IsTrue(s.toast.IsShowing); Assert.AreEqual("LINK NOT SET YET", s.toast.text.text);
             Assert.IsNull(AppLinks.LastOpened, "nothing was opened");
-            AppLinks.PrivacyOverride = ""; s.toast.Hide(); s.privacyButton.Click(); Assert.IsTrue(s.toast.IsShowing, "an empty URL always toasts");
+            AppLinks.PrivacyOverride = ""; s.toast.Hide(); s.privacyButton.Click(); Assert.IsTrue(s.toast.IsShowing, "an empty URL always toasts"); Assert.AreEqual("LINK NOT SET YET", s.toast.text.text);
+        }
+
+        [Test] public void PrivacyPolicy_OpensThePage_FromTheMenuAndFromPause()
+        {
+            var opened = new List<string>(); AppLinks.BrowserOverride = u => { opened.Add(u); return true; };
+            var s = Make(new FakeLoader()); s.privacyButton.Click(); Assert.IsFalse(s.toast.IsShowing);
+            var o = MakePause(NewSettings()); PauseFlow.Open(); o.settingsButton.Click();
+            SettingsFlow.Overlay.privacyButton.Click(); Assert.IsFalse(SettingsFlow.Overlay.toast.IsShowing);
+            CollectionAssert.AreEqual(new[] { "https://sites.google.com/view/real-drive-3d/home", "https://sites.google.com/view/real-drive-3d/home" }, opened);
+            Assert.IsTrue(PauseFlow.IsOpen, "the game stays paused"); Assert.IsTrue(SettingsFlow.OverlayOpen);
         }
 
         // ------------------------------------------------------------------ layout

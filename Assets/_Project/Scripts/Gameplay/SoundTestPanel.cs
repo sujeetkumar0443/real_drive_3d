@@ -22,7 +22,7 @@ namespace RealDrive.Gameplay
 
         readonly float[] _samples = new float[256];
         readonly StringBuilder _text = new StringBuilder();
-        TextMeshProUGUI _status;
+        TextMeshProUGUI _status, _adStatus;
         IAudioService _audio;
         IGameSettings _settings;
         UiClickSound _clicks;
@@ -57,7 +57,8 @@ namespace RealDrive.Gameplay
             Box("Back", transform, new Color(0.05f, 0.06f, 0.09f, 0.97f), Vector2.zero, Vector2.one);
             var safe = new GameObject("SafeArea", typeof(RectTransform), typeof(SafeAreaFitter)); safe.transform.SetParent(transform, false);
 
-            _status = Label(safe.transform, "", 30f, TextAlignmentOptions.TopLeft, new Vector2(0.03f, 0.66f), new Vector2(0.82f, 0.98f));
+            _status = Label(safe.transform, "", 30f, TextAlignmentOptions.TopLeft, new Vector2(0.03f, 0.68f), new Vector2(0.82f, 0.98f));
+            _adStatus = Label(safe.transform, "", 26f, TextAlignmentOptions.TopLeft, new Vector2(0.03f, 0.51f), new Vector2(0.97f, 0.67f)); _adStatus.textWrappingMode = TextWrappingModes.NoWrap; _adStatus.overflowMode = TextOverflowModes.Ellipsis;
             Button(safe.transform, "CLOSE", new Vector2(0.84f, 0.88f), new Vector2(0.97f, 0.97f), Close);
             if (Ads.Service != null && Ads.Service.CanOpenTestSuite) Button(safe.transform, "AD TEST SUITE", new Vector2(0.84f, 0.76f), new Vector2(0.97f, 0.85f), Ads.Service.OpenTestSuite);   // only with an App Key
 
@@ -74,8 +75,8 @@ namespace RealDrive.Gameplay
             int rows = (sounds.Length + Columns - 1) / Columns;
             for (int i = 0; i < sounds.Length; i++)
             {
-                float x = 0.03f + (i % Columns) * 0.235f, top = 0.63f - (i / Columns) * (0.60f / rows);
-                Button(safe.transform, sounds[i].name, new Vector2(x, top - 0.60f / rows + 0.015f), new Vector2(x + 0.22f, top), sounds[i].play);
+                float x = 0.03f + (i % Columns) * 0.235f, top = 0.50f - (i / Columns) * (0.48f / rows);
+                Button(safe.transform, sounds[i].name, new Vector2(x, top - 0.48f / rows + 0.012f), new Vector2(x + 0.22f, top), sounds[i].play);
             }
             Refresh();
         }
@@ -138,6 +139,7 @@ namespace RealDrive.Gameplay
                 _text.Append("     data: ").Append(_last.loadState).Append("     playing: ").Append(source != null ? "yes, volume " + source.volume.ToString("0.00") : "no")
                      .Append("     output: ").Append(_peak.ToString("0.000"));
             _status.text = _text.ToString();
+            _adStatus.text = Ads.Service != null ? Ads.Service.StatusText() : "ADS     no ad service (an ID in AdsConfig is empty or wrong)";
         }
 
         public void Close()

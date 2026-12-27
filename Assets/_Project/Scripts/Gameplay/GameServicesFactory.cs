@@ -13,7 +13,8 @@ namespace RealDrive.Gameplay
             var root = new GameObject("GameServices");
             var services = root.AddComponent<GameServices>(); // Awake sets Instance + DontDestroyOnLoad
 
-            var save = new SaveService();
+            var save = new SaveService(null, true);   // written by a worker, so that a save never holds up a frame
+            root.AddComponent<SaveGuard>().Bind(save);
             var settings = new GameSettingsService(save); // loads persisted settings and applies quality / 60 FPS / vSync off
 
             var audio = root.AddComponent<AudioManager>();
@@ -43,7 +44,9 @@ namespace RealDrive.Gameplay
             services.Register<IInputService>(input);
             services.Register<IPoolService>(pool);
             services.Register<ISceneLoader>(loader);
-            AdsFactory.Create(services, save);   // last: a problem with ads never stops the game
+            var privacy = new PrivacyGate(save); services.Register(privacy);
+            // Everything that may collect data of the phone starts through this gate, after ACCEPT. Later analytics (Firebase, GA4): privacy.WhenAccepted(...), never directly here.
+            AdsFactory.Create(services, save, privacy);   // last: a problem with ads never stops the game
             return services;
         }
     }

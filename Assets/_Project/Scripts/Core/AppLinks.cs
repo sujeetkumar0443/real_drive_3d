@@ -1,12 +1,13 @@
+using System;
 using UnityEngine;
 
 namespace RealDrive.Core
 {
-    /// <summary>Outside links of the Settings screen. No URL is invented: <see cref="PrivacyPolicyUrl"/> stays empty until the owner publishes a policy.</summary>
+    /// <summary>Outside links of the Main Menu and the Settings screen: the owner's privacy policy page and RATE US.</summary>
     public static class AppLinks
     {
-        /// <summary>Set this once the privacy policy page exists. Empty = the Settings screen shows "LINK NOT SET YET".</summary>
-        public const string PrivacyPolicyUrl = "";
+        /// <summary>The owner's privacy policy page. PRIVACY (Main Menu) and PRIVACY POLICY (Settings, also from Pause) open it.</summary>
+        public const string PrivacyPolicyUrl = "https://sites.google.com/view/real-drive-3d/home";
 
         /// <summary>Overridable for tests (the real value is <see cref="PrivacyPolicyUrl"/>).</summary>
         public static string PrivacyOverride;
@@ -18,13 +19,33 @@ namespace RealDrive.Core
         /// <summary>URLs opened by the last <see cref="Open"/> (tests).</summary>
         public static string LastOpened { get; private set; }
 
-        public static bool CanOpen(string url) => !string.IsNullOrEmpty(url) && !Application.isEditor;
+        /// <summary>Tests put a fake browser here (true = the page opened). Null = the real one, which never opens anything in the Editor.</summary>
+        public static Func<string, bool> BrowserOverride;
 
-        /// <summary>Opens the URL; false (nothing opened) when it is empty or when running in the Editor.</summary>
+        /// <summary>Opens the URL in the browser. False (nothing opened, never an exception) when it is empty, when running in the Editor, or when the phone has no app that can show it.</summary>
         public static bool Open(string url)
         {
-            if (!CanOpen(url)) return false;
-            LastOpened = url; Application.OpenURL(url); return true;
+            if (string.IsNullOrEmpty(url)) return false;
+            try { if (!(BrowserOverride ?? Browse)(url)) return false; }
+            catch (Exception e) { Debug.LogWarning("[AppLinks] The page could not be opened: " + e.Message); return false; }
+            LastOpened = url; return true;
+        }
+
+        static bool Browse(string url)
+        {
+            if (Application.isEditor) return false;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // Not Application.OpenURL: it does not tell when no browser took the link. startActivity throws then.
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (var uriClass = new AndroidJavaClass("android.net.Uri"))
+            using (var uri = uriClass.CallStatic<AndroidJavaObject>("parse", url))
+            using (var intent = new AndroidJavaObject("android.content.Intent", "android.intent.action.VIEW", uri))
+                activity.Call("startActivity", intent);
+#else
+            Application.OpenURL(url);
+#endif
+            return true;
         }
 
         public static bool OpenPrivacy() => Open(PrivacyUrl);
@@ -43,6 +64,6 @@ namespace RealDrive.Core
             return true;
         }
 
-        public static void ResetForTests() { PrivacyOverride = null; LastOpened = null; }
+        public static void ResetForTests() { PrivacyOverride = null; BrowserOverride = null; LastOpened = null; }
     }
 }

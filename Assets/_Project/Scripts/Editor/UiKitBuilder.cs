@@ -388,8 +388,8 @@ namespace RealDrive.EditorTools
         internal static void SetBuildScenes()
         {
             var list = new List<EditorBuildSettingsScene>();
-            // flow order: Splash -> Loading -> Country (first launch) -> Profile -> Gender -> MainMenu
-            foreach (var n in new[] { SceneNames.Bootstrap, SceneNames.Splash, SceneNames.Loading, SceneNames.Country, SceneNames.Profile, SceneNames.Gender, SceneNames.DailyReward, SceneNames.MainMenu, SceneNames.Settings, SceneNames.Garage, SceneNames.ModeSelection, SceneNames.LevelSelection, SceneNames.LevelComplete, SceneNames.LevelFailed, SceneNames.GameWorld })
+            // flow order: Splash -> Loading -> Privacy (until ACCEPT; listed before Loading only because Country stays directly after it) -> Country (first launch) -> Profile -> Gender -> MainMenu
+            foreach (var n in new[] { SceneNames.Bootstrap, SceneNames.Splash, SceneNames.Privacy, SceneNames.Loading, SceneNames.Country, SceneNames.Profile, SceneNames.Gender, SceneNames.DailyReward, SceneNames.MainMenu, SceneNames.Settings, SceneNames.Garage, SceneNames.ModeSelection, SceneNames.LevelSelection, SceneNames.LevelComplete, SceneNames.LevelFailed, SceneNames.GameWorld })
                 if (File.Exists($"{SceneDir}/{n}.unity")) list.Add(new EditorBuildSettingsScene($"{SceneDir}/{n}.unity", true));
             EditorBuildSettings.scenes = list.ToArray();
         }

@@ -12,6 +12,9 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/Splash.unity
     guid: ffae0db2df847ea4c8595595da8b8d7c
   - enabled: 1
+    path: Assets/_Project/Scenes/Privacy.unity
+    guid: a9dfd5f816000ed439640249f836f57c
+  - enabled: 1
     path: Assets/_Project/Scenes/Loading.unity
     guid: 7aebbd9969fd9404d84abf83c19e49b7
   - enabled: 1

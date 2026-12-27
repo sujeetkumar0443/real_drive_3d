@@ -20,12 +20,12 @@ namespace RealDrive.Tests
             public bool Load(string sceneName) { Loaded = sceneName; Calls++; return true; }
         }
 
-        [SetUp] public void SetUp() { _dir = Path.Combine(Path.GetTempPath(), "rd_mm_" + Guid.NewGuid().ToString("N")); ProfileFlow.ResetToDefault(); MainMenuFlow.ResetToDefault(); UIShimmer.ResetForTests(); }
+        [SetUp] public void SetUp() { _dir = Path.Combine(Path.GetTempPath(), "rd_mm_" + Guid.NewGuid().ToString("N")); ProfileFlow.ResetToDefault(); MainMenuFlow.ResetToDefault(); UIShimmer.ResetForTests(); AppLinks.ResetForTests(); }
         [TearDown]
         public void TearDown()
         {
             if (_host != null) UnityEngine.Object.DestroyImmediate(_host);
-            MainMenuFlow.ResetToDefault(); UIShimmer.ResetForTests();
+            MainMenuFlow.ResetToDefault(); UIShimmer.ResetForTests(); AppLinks.ResetForTests();
             try { if (Directory.Exists(_dir)) Directory.Delete(_dir, true); } catch { }
         }
 
@@ -88,7 +88,7 @@ namespace RealDrive.Tests
         [Test] public void ComingSoonButtons_ShowAToast_AndDoNotChangeScene()
         {
             var l = new FakeLoader(); var s = Make(l);
-            Assert.AreEqual(2, s.ComingSoonButtons.Length, "only PRIVACY and RATE US: GET COINS and + open the Get Coins screen (PROMPT_60)");
+            CollectionAssert.AreEqual(new[] { s.rateButton }, s.ComingSoonButtons, "only RATE US: GET COINS and + open the Get Coins screen (PROMPT_60), PRIVACY opens the policy page (PROMPT_68)");
             foreach (var b in s.ComingSoonButtons)
             {
                 s.toast.Hide(); Assert.IsFalse(s.toast.IsShowing);
@@ -96,6 +96,22 @@ namespace RealDrive.Tests
                 Assert.IsTrue(s.toast.IsShowing, b.name); StringAssert.Contains("COMING SOON", s.toast.text.text);
             }
             Assert.AreEqual(0, l.Calls, "no scene change");
+        }
+
+        [Test] public void Privacy_OpensThePolicyPage_AndNoToast()
+        {
+            var opened = new System.Collections.Generic.List<string>(); AppLinks.BrowserOverride = u => { opened.Add(u); return true; };
+            var l = new FakeLoader(); var s = Make(l);
+            s.privacyButton.Click();
+            CollectionAssert.AreEqual(new[] { "https://sites.google.com/view/real-drive-3d/home" }, opened); Assert.IsFalse(s.toast.IsShowing); Assert.AreEqual(0, l.Calls, "no scene change");
+        }
+
+        [Test] public void Privacy_ShowsAToast_WhenThePageCannotBeOpened([Values(true, false)] bool throws)
+        {
+            AppLinks.BrowserOverride = u => throws ? throw new InvalidOperationException("no browser") : false;
+            if (throws) UnityEngine.TestTools.LogAssert.Expect(LogType.Warning, "[AppLinks] The page could not be opened: no browser");
+            var s = Make(new FakeLoader()); s.privacyButton.Click();
+            Assert.IsTrue(s.toast.IsShowing); Assert.AreEqual("PAGE COULD NOT BE OPENED", s.toast.text.text); Assert.IsNull(AppLinks.LastOpened);
         }
 
         [Test] public void Settings_OpensTheSettingsScene_ThroughLoading_AndNoToast()

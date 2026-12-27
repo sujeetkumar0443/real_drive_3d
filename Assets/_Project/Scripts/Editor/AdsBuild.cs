@@ -90,10 +90,10 @@ namespace RealDrive.EditorTools
                     string dir = "Temp/p65_player_" + (release ? "release" : "test"); if (Directory.Exists(dir)) Directory.Delete(dir, true); Directory.CreateDirectory(dir);
                     var result = UnityEditor.Build.Player.PlayerBuildInterface.CompilePlayerScripts(new UnityEditor.Build.Player.ScriptCompilationSettings { group = BuildTargetGroup.Android, target = BuildTarget.Android, extraScriptingDefines = release ? new[] { ReleaseGuard.Define } : new string[0] }, dir);
                     var files = Directory.GetFiles(dir, "RealDrive.*.dll"); bool compiled = result.assemblies != null && result.assemblies.Count > 0 && files.Length > 0; ok &= compiled; log.AppendLine($"{(release ? "RD_RELEASE" : "test APK")}: compiled {compiled}, {files.Length} game assemblies");
-                    foreach (var word in new[] { "MockAdProvider", "TestAdArt", "TEST AD", "startAsTestDevice", "LevelPlayProvider", "UmpConsent" })
+                    foreach (var word in new[] { "MockAdProvider", "TestAdArt", "TEST AD", "startAsTestDevice", "RD_ADS", "LevelPlayProvider", "UmpConsent" })
                     {
                         var hits = files.Where(f => { var b = File.ReadAllBytes(f); return Contains(b, Encoding.UTF8.GetBytes(word + "\0")) || Contains(b, Encoding.Unicode.GetBytes(word)); }).Select(Path.GetFileName).ToList();
-                        bool wanted = word.StartsWith("Level") || word.StartsWith("Ump") || word.StartsWith("start") && !release, right = wanted == hits.Count > 0; ok &= right;
+                        bool wanted = word.StartsWith("Level") || word.StartsWith("Ump") || (word.StartsWith("start") || word.StartsWith("RD_")) && !release, right = wanted == hits.Count > 0; ok &= right;
                         log.AppendLine($"  {(right ? "ok" : "WRONG")}: \"{word}\" {(hits.Count > 0 ? "in " + string.Join(", ", hits) : "not found")}");
                     }
                 }

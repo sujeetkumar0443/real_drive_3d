@@ -16,9 +16,11 @@ namespace RealDrive.UI
         {
             var s = NextScene != null ? NextScene() : null;
             if (string.IsNullOrEmpty(s)) s = SceneNames.Loading;
-            if (s == SceneNames.Loading) LoadingFlow.Target = AfterLoading == SceneNames.MainMenu ? ProfileFlow.EntryScene() : AfterLoading;
+            if (s == SceneNames.Loading) LoadingFlow.Target = PrivacyFlow.Needed ? SceneNames.Privacy : FirstScene();
             return s;
         }
+        /// <summary>The normal first screen (Country, Profile, Gender or the menu). The privacy popup goes on with it after ACCEPT.</summary>
+        public static string FirstScene() => AfterLoading == SceneNames.MainMenu ? ProfileFlow.EntryScene() : AfterLoading;
         public static void ResetToDefault() { NextScene = () => SceneNames.Loading; AfterLoading = SceneNames.MainMenu; }
 
         /// <summary>Tap/click skips the splash, but only after the first second.</summary>

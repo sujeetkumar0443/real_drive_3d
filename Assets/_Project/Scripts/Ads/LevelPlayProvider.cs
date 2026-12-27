@@ -137,6 +137,7 @@ namespace RealDrive.AdNetwork
 
         public void Dispose()
         {
+            if (_events == null) return;   // never started (the game was closed before ACCEPT): do not wake LevelPlay now
             LevelPlay.OnInitSuccess -= InitDone; LevelPlay.OnInitFailed -= InitFailed;
             foreach (var v in _views) v?.DestroyAd();
             _interstitial?.DestroyAd(); _rewarded?.DestroyAd();

@@ -91,6 +91,9 @@ namespace RealDrive.Gameplay
             return Check(ok, chosen ? "the chosen values" : "random name, UNITED STATES, random gender with its first character") && Check(ProfileFlow.EntryScene(disk, diskCountry) == SceneNames.MainMenu, "the next start goes straight to the Main Menu");
         }
 
+        /// <summary>The privacy popup of a fresh install, with its real ACCEPT button.</summary>
+        IEnumerator Privacy69(bool expected) { yield return PrivacyPopupPresser.Accept(40f, () => Still("privacy")); if (!PrivacyPopupPresser.Done) { _failed = true; Put("FAILED: the start did not get past Loading and the privacy popup"); yield break; } Check(PrivacyPopupPresser.Seen == expected, expected ? "the privacy popup came first and ACCEPT went on" : "no privacy popup again"); }
+
         /// <summary>A new start with the save of the run before: straight to the menu with the same values, then name, country and gender are changed with EDIT.</summary>
         IEnumerator Again62()
         {
@@ -109,7 +112,7 @@ namespace RealDrive.Gameplay
         {
             var mobile = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.RenderPipelineAsset>("Assets/Settings/Mobile_RPAsset.asset"); if (mobile != null) QualitySettings.renderPipeline = mobile;
             yield return Scene(SceneNames.Splash, 60f); if (_failed) yield break; yield return new WaitForSecondsRealtime(0.8f); yield return Still("splash");
-            yield return Scene(SceneNames.Loading, 20f); if (_failed) yield break; yield return Still("loading"); if (Mode62 == "again") { yield return Again62(); yield break; }
+            yield return Scene(SceneNames.Loading, 20f); if (_failed) yield break; yield return Still("loading"); yield return Privacy69(Mode62 != "again"); if (_failed) yield break; if (Mode62 == "again") { yield return Again62(); yield break; }
             yield return Scene(SceneNames.Country, 30f); if (_failed) yield break; var country = Find<CountryScreen>(); bool pick = Mode62 != "skip" && Mode62 != "empty", skip = Mode62 == "skip"; if (!Check(country.SelectedCode == null && country.AcceptEnabled, "country: nothing is preselected, ACCEPT is active")) yield break; if (pick) country.Select("DE"); yield return Still("country"); (skip ? country.skipButton : country.acceptButton).Click();
             yield return Scene(SceneNames.Profile, 30f); if (_failed) yield break; var profile = Find<ProfileScreen>(); profile.cards[0].createButton.Click(); if (!Check(profile.createDialog.IsOpen && profile.createDialog.confirm.Interactable, "name: CONFIRM is active while the field is empty")) yield break; if (pick) profile.createDialog.SetName("ALEX"); yield return Still("profile"); (skip ? profile.createDialog.skip : profile.createDialog.confirm).Click();
             yield return Scene(SceneNames.Gender, 30f); if (_failed) yield break; var gender = Find<GenderScreen>(); if (!Check(gender.Selected == Gender.Unset && gender.continueButton.Interactable, "gender: nothing is chosen, CONTINUE is active")) yield break; if (pick) gender.Select(Gender.Male); yield return Still("gender"); (skip ? gender.skipButton : gender.continueButton).Click();

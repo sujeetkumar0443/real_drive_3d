@@ -109,7 +109,8 @@ namespace RealDrive.Tests
             yield return Until(() => AudioManager.Instance != null, 30f, "AudioManager");
             var first = SceneManager.GetActiveScene().name;
             _table.AppendLine($"(AudioManager exists in the first scene '{first}')");
-            yield return Until(() => { var n = SceneManager.GetActiveScene().name; return n != SceneNames.Bootstrap && n != SceneNames.Splash && n != SceneNames.Loading; }, 90f, "end of the splash");
+            yield return PrivacyPopupPresser.Accept(90f);   // a fresh install: the real popup, accepted with its button
+            Assert.IsTrue(PrivacyPopupPresser.Seen, "the privacy popup of a fresh install"); Assert.IsTrue(PrivacyPopupPresser.Done, "timed out: end of the splash and the popup");
 
             // ------------------------------------------------ menus
             yield return GoTo(SceneNames.MainMenu, false);
