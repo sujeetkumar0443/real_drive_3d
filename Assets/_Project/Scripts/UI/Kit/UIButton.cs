@@ -31,6 +31,8 @@ namespace RealDrive.UI
         const float PressedScale = 0.94f, Speed = 14f;
 
         public ButtonVariant Variant => _variant;
+        /// <summary>For picture buttons: which part the button plays (main, plain, cancel).</summary>
+        public void Mark(ButtonVariant variant) => _variant = variant;
         public bool Interactable { get => _interactable; set { _interactable = value; Apply(); } }
 
         public void Setup(UITheme theme, ButtonVariant variant, string text, UiIcon iconId = UiIcon.None)

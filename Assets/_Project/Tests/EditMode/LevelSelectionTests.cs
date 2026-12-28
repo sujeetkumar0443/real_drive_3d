@@ -174,12 +174,12 @@ namespace RealDrive.Tests
         [Test] public void BadgeStates_AndLooks()
         {
             var s = Make(new FakeLoader(), 9, n => n % 3 == 0 ? 2 : 3);
-            var art = LevelArt.Load(); Assert.IsNotNull(art.badgeBlue); Assert.IsNotNull(art.badgeGold); Assert.IsNotNull(art.badgeGrey); Assert.IsNotNull(art.selectRing);
+            var art = SlantArt.Load(); Assert.IsNotNull(art.hexDone); Assert.IsNotNull(art.hexCurrent); Assert.IsNotNull(art.hexLocked); Assert.IsNotNull(art.hexSelect);
             var done = s.BadgeFor(8); var cur = s.BadgeFor(9); var locked = s.BadgeFor(10);
-            Assert.AreEqual(LevelState.Completed, done.State); Assert.AreSame(art.badgeBlue, done.face.sprite); Assert.IsTrue(done.number.gameObject.activeSelf); Assert.AreEqual("8", done.number.text); Assert.IsFalse(done.lockIcon.gameObject.activeSelf);
-            Assert.AreEqual(LevelState.Current, cur.State); Assert.AreSame(art.badgeGold, cur.face.sprite); Assert.IsTrue(cur.taxi.gameObject.activeSelf); Assert.IsTrue(cur.glow.gameObject.activeSelf);
-            Assert.AreEqual(LevelBadgeView.NormalSize.x * 1.25f, cur.Rect.sizeDelta.x, 0.01f); Assert.AreEqual(LevelBadgeView.NormalSize, done.Rect.sizeDelta);
-            Assert.AreEqual(LevelState.Locked, locked.State); Assert.AreSame(art.badgeGrey, locked.face.sprite); Assert.IsTrue(locked.lockIcon.gameObject.activeSelf); Assert.IsFalse(locked.number.gameObject.activeSelf); Assert.IsFalse(locked.taxi.gameObject.activeSelf);
+            Assert.AreEqual(LevelState.Completed, done.State); Assert.AreSame(art.hexDone, done.face.sprite); Assert.IsTrue(done.number.gameObject.activeSelf); Assert.AreEqual("8", done.number.text); Assert.IsFalse(done.lockIcon.gameObject.activeSelf);
+            Assert.AreEqual(LevelState.Current, cur.State); Assert.AreSame(art.hexCurrent, cur.face.sprite); Assert.IsTrue(cur.taxi.gameObject.activeSelf); Assert.IsTrue(cur.rings.All(x => x.gameObject.activeSelf)); Assert.IsFalse(done.rings.Any(x => x.gameObject.activeSelf));
+            Assert.AreEqual(LevelBadgeView.NormalSize.x * LevelBadgeView.CurrentScale, cur.Rect.sizeDelta.x, 0.01f); Assert.AreEqual(LevelBadgeView.NormalSize, done.Rect.sizeDelta);
+            Assert.AreEqual(LevelState.Locked, locked.State); Assert.AreSame(art.hexLocked, locked.face.sprite); Assert.IsTrue(locked.lockIcon.gameObject.activeSelf); Assert.IsFalse(locked.number.gameObject.activeSelf); Assert.IsFalse(locked.taxi.gameObject.activeSelf);
             Assert.IsFalse(done.taxi.gameObject.activeSelf);
             Assert.AreEqual(1, s.badges.Count(b => b.taxi.gameObject.activeSelf), "one taxi");
             Assert.IsTrue(cur.selectRing.gameObject.activeSelf, "default selection = current"); Assert.IsFalse(done.selectRing.gameObject.activeSelf);
@@ -201,21 +201,21 @@ namespace RealDrive.Tests
         {
             var s = Make(new FakeLoader(), 9, n => n == 8 ? 2 : 3);
             var texts = s.GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text).ToList();
-            foreach (var want in new[] { "SELECT LEVEL", "LEVEL 9", "BEST:", "PLAY", "12,450", "23/60" }) Assert.Contains(want, texts, want);
-            Assert.AreEqual(SceneNames.UseMegaCity ? "DUSK DOUBLES  |  2 PASSENGERS  |  TIME LIMIT 8:45" : "DUSK DOUBLES  |  2 PASSENGERS  |  TIME LIMIT 5:55", s.detailText.text);
+            foreach (var want in new[] { "SELECT LEVEL", "LEVEL 9", "BEST", "PLAY", "12,450", "23/60" }) Assert.Contains(want, texts, want);
+            Assert.AreEqual("DUSK DOUBLES", s.nameText.text); Assert.AreEqual("2", s.passengersText.text); Assert.AreEqual(SceneNames.UseMegaCity ? "8:45" : "5:55", s.timeText.text);
             Assert.AreEqual("23/60", s.starsText.text);
             Assert.IsTrue(s.playButton.Interactable);
             s.Select(8); Assert.AreEqual("LEVEL 8", s.levelText.text); Assert.AreEqual(2, Gold(s.bestStars), "best stars of level 8");
-            var one = Make(new FakeLoader(), 1); Assert.AreEqual(SceneNames.UseMegaCity ? "MORNING FARE  |  1 PASSENGER  |  TIME LIMIT 1:20" : "MORNING FARE  |  1 PASSENGER  |  TIME LIMIT 1:40", one.detailText.text); Assert.AreEqual("0/60", one.starsText.text);
+            var one = Make(new FakeLoader(), 1); Assert.AreEqual("MORNING FARE", one.nameText.text); Assert.AreEqual("1", one.passengersText.text); Assert.AreEqual(SceneNames.UseMegaCity ? "1:20" : "1:40", one.timeText.text); Assert.AreEqual("0/60", one.starsText.text);
         }
 
-        static int Gold(UnityEngine.UI.Image[] stars) => stars.Count(x => x.sprite == IconLibrary.Get(IconId.Star));
-        static int Empty(UnityEngine.UI.Image[] stars) => stars.Count(x => x.sprite == LevelArt.Load().starEmpty);
+        static int Gold(UnityEngine.UI.Image[] stars) => stars.Count(x => x.sprite == SlantArt.Load().starGold);
+        static int Empty(UnityEngine.UI.Image[] stars) => stars.Count(x => x.sprite == SlantArt.Load().starEmpty);
 
         [Test] public void Stars_NeverPlayed_NoGoldAnywhere()
         {
             var s = Make(new FakeLoader(), 1);
-            Assert.IsNotNull(LevelArt.Load().starEmpty); Assert.AreNotSame(IconLibrary.Get(IconId.Star), LevelArt.Load().starEmpty);
+            Assert.IsNotNull(SlantArt.Load().starEmpty); Assert.AreNotSame(SlantArt.Load().starGold, SlantArt.Load().starEmpty);
             Assert.AreEqual(3, Empty(s.bestStars), "BEST row"); Assert.AreEqual(3, Empty(s.BadgeFor(1).stars), "under level 1");
             Assert.AreEqual(0, s.badges.Sum(b => Gold(b.stars))); Assert.AreEqual("0/60", s.starsText.text);
         }
@@ -242,13 +242,13 @@ namespace RealDrive.Tests
 
         [Test] public void NewArt_IsUsed_AndPlayIsGreyWhenDisabled()
         {
-            var s = Make(new FakeLoader(), 1); var art = LevelArt.Load();
-            Assert.AreSame(art.btnBack, s.backButton.GetComponent<UnityEngine.UI.Image>().sprite); Assert.AreSame(art.btnBack, s.prevButton.GetComponent<UnityEngine.UI.Image>().sprite);
-            Assert.AreSame(art.btnNext, s.nextButton.GetComponent<UnityEngine.UI.Image>().sprite);
-            Assert.AreSame(art.panelInfo, s.panel.sprite); Assert.AreEqual(UnityEngine.UI.Image.Type.Sliced, s.panel.type); Assert.IsTrue(s.panel.fillCenter); Assert.Greater(art.panelInfo.border.x, 0f);
+            var s = Make(new FakeLoader(), 1); var art = SlantArt.Load();
+            foreach (var b in new[] { s.backButton, s.prevButton, s.nextButton }) Assert.AreSame(art.glass, b.GetComponent<UnityEngine.UI.Image>().sprite, b.name);
+            Assert.AreSame(art.iconBack, s.prevButton.transform.Find("Arrow").GetComponent<UnityEngine.UI.Image>().sprite); Assert.AreSame(art.iconNext, s.nextButton.transform.Find("Arrow").GetComponent<UnityEngine.UI.Image>().sprite);
+            Assert.AreSame(art.glassDark, s.panel.sprite); Assert.AreEqual(UnityEngine.UI.Image.Type.Sliced, s.panel.type); Assert.IsTrue(s.panel.fillCenter); Assert.Greater(art.glassDark.border.x, 0f);
             var play = s.playButton.GetComponent<UnityEngine.UI.Image>();
-            Assert.AreSame(art.btnPlay, play.sprite); Assert.AreEqual("PLAY", s.playButton.label.text);
-            s.playButton.Interactable = false; Assert.AreSame(art.btnPlayDisabled, play.sprite);
+            Assert.AreSame(art.gold, play.sprite); Assert.AreEqual("PLAY", s.playButton.label.text);
+            s.playButton.Interactable = false; Assert.AreSame(art.goldDisabled, play.sprite); Assert.AreEqual(UnityEngine.UI.Image.Type.Sliced, play.type, "keeps its slanted shape");
         }
 
         [Test] public void Pages_ArrowsSwitchPages_AndHideAtTheEnds()
@@ -273,23 +273,25 @@ namespace RealDrive.Tests
             var fresh = Make(new FakeLoader(), 1); Assert.AreEqual(0f, fresh.road.CompletedUpTo, "new profile: nothing lit");
             var p2 = Make(new FakeLoader(), 14); Assert.AreEqual(3f, p2.road.CompletedUpTo);
             p2.ShowPage(0); Assert.AreEqual(9f, p2.road.CompletedUpTo, "page 1 is fully behind the current level");
-            Assert.Less(LevelSelectionFlow.RoadY(0), LevelSelectionFlow.RoadCenterY + LevelSelectionFlow.RoadAmplitude + 0.01f);
-            Assert.AreEqual(270f, LevelSelectionFlow.RoadX(0), 0.01f); Assert.AreEqual(1650f, LevelSelectionFlow.RoadX(9), 0.01f);
+            Assert.AreEqual(162.5f, LevelSelectionFlow.RoadX(0), 0.01f); Assert.AreEqual(1735f, LevelSelectionFlow.RoadX(9), 0.01f);
+            for (int i = 1; i < 10; i++) Assert.Greater(LevelSelectionFlow.RoadX(i), LevelSelectionFlow.RoadX(i - 1) + 140f, "the badges go from left to right");
             for (int i = 0; i < 10; i++) Assert.That(LevelSelectionFlow.BadgeCenter(i).y, Is.InRange(270f - 0.01f, 510f + 0.01f));
         }
 
         [Test] public void Geometry_ArrowsTitleAndPanelOnTheReferenceLayout()
         {
-            var s = Make(new FakeLoader(), 9);
+            var s = Make(new FakeLoader(), 9);   // PROMPT_73: the pixels of layout_03 x 1.25
             Assert.AreEqual(1f, s.fit.Scale, 0.001f);
             var content = WorldRect(s.content);
-            foreach (var b in new[] { s.backButton, s.prevButton, s.nextButton }) Assert.AreEqual(new Vector2(168, 76), ((RectTransform)b.transform).sizeDelta, b.name);
+            Assert.AreEqual(new Vector2(115f, 82.5f), ((RectTransform)s.backButton.transform).sizeDelta);
+            foreach (var b in new[] { s.prevButton, s.nextButton }) Assert.AreEqual(new Vector2(87.5f, 120f), ((RectTransform)b.transform).sizeDelta, b.name);
             var prev = WorldRect((RectTransform)s.prevButton.transform); var next = WorldRect((RectTransform)s.nextButton.transform); var back = WorldRect((RectTransform)s.backButton.transform);
-            Assert.AreEqual(90f, prev.center.x - content.xMin, 0.5f); Assert.AreEqual(420f, content.yMax - prev.center.y, 0.5f);   // same centres as the old square arrows
-            Assert.AreEqual(1830f, next.center.x - content.xMin, 0.5f); Assert.AreEqual(101f, back.center.x - content.xMin, 0.5f); Assert.AreEqual(73f, content.yMax - back.center.y, 0.5f);
+            Assert.AreEqual(42.5f, prev.xMin - content.xMin, 0.5f); Assert.AreEqual(625f, content.yMax - prev.yMax, 0.5f);
+            Assert.AreEqual(42.5f, content.xMax - next.xMax, 0.5f); Assert.AreEqual(587.5f, content.yMax - next.yMax, 0.5f); Assert.AreEqual(65f, back.xMin - content.xMin, 0.5f); Assert.AreEqual(37.5f, content.yMax - back.yMax, 0.5f);
+            foreach (var b in s.badges) { Assert.IsFalse(prev.Overlaps(WorldRect(b.Rect)), "PREV / " + b.Level); Assert.IsFalse(next.Overlaps(WorldRect(b.Rect)), "NEXT / " + b.Level); }
             var panel = WorldRect(s.panel.rectTransform);
-            Assert.AreEqual(330f, panel.xMin - content.xMin, 0.5f); Assert.AreEqual(640f, content.yMax - panel.yMax, 0.5f); Assert.AreEqual(1260f, panel.width, 0.5f); Assert.AreEqual(195f, panel.height, 0.5f);   // PROMPT_65: 10 lower, so the higher banner keeps its 90 px
-            Assert.AreEqual(new Vector2(359, 124), ((RectTransform)s.playButton.transform).sizeDelta);
+            Assert.AreEqual(335f, panel.xMin - content.xMin, 0.5f); Assert.AreEqual(1250f, panel.width, 0.5f); Assert.AreEqual(195f, panel.height, 0.5f); Assert.GreaterOrEqual(panel.yMin - WorldRect(s.bottomBanner.Rect).yMax, AdSlot.MinButtonGap - 0.5f);
+            Assert.AreEqual(new Vector2(387.5f, 125f), ((RectTransform)s.playButton.transform).sizeDelta);
             StringAssert.Contains("SELECT LEVEL", s.titleText.text);
         }
 
@@ -385,14 +387,14 @@ namespace RealDrive.Tests
             Assert.AreEqual(0, s.GetComponentsInChildren<Canvas>(true).Length, "no extra canvas inside the screen");
             Assert.AreEqual(0, s.GetComponentsInChildren<UnityEngine.UI.LayoutGroup>(true).Length);
             Assert.IsNotNull(s.Background); Assert.AreEqual(BackgroundId.LevelSelect, s.Background.id);
-            Assert.AreEqual(0.30f, s.Background.overlayAlpha, 0.001f); Assert.Less(s.Background.overlayAlpha, UIBackground.DefaultOverlayAlpha);
+            Assert.AreEqual(0f, s.Background.overlayAlpha, "PROMPT_73: no flat overlay, only the shade at the top and bottom edge"); Assert.IsTrue(s.GetComponentsInChildren<UnityEngine.UI.Image>(true).Any(x => x.sprite == SlantArt.Load().levelShade));
         }
 
         [Test] public void Taxi_BobsOnlyOnTheCurrentBadge()
         {
             var s = Make(new FakeLoader(), 9);
             Assert.IsNotNull(s.BadgeFor(9).bob); Assert.IsTrue(s.BadgeFor(9).taxi.gameObject.activeSelf); Assert.IsFalse(s.BadgeFor(8).taxi.gameObject.activeSelf);
-            Assert.AreEqual(IconLibrary.Get(IconId.CarGarage), s.BadgeFor(9).taxi.sprite, "taxi icon");
+            Assert.AreSame(SlantArt.Load().cabSign, s.BadgeFor(9).taxi.sprite, "TAXI sign");
         }
     }
 }

@@ -31,3 +31,63 @@ __pycache__/
 *.jks
 .env
 google-services.json
+
+# Not in the repository: paid city pack, cars, characters, art, sounds
+/Assets/Mega City Environment/
+/Assets/Mega City Environment.meta
+/Assets/_Project/Art/
+/Assets/_Project/Audio/
+/Assets/_Project/Data/
+/Assets/_Project/Materials/
+/Assets/_Project/Prefabs/
+/Assets/_Project/Scenes/
+/Assets/_Project/Resources/*
+!/Assets/_Project/Resources/Shaders/
+/Assets/LevelPlay/
+/Assets/Scenes/
+/Assets/Settings/
+/Assets/TextMesh Pro/
+/Assets/TutorialInfo/
+/Assets/InputSystem_Actions.inputactions*
+/Tools/*/src/
+/Tools/*/out/
+
+# Pictures, models, sound and fonts anywhere
+*.png
+*.jpg
+*.jpeg
+*.tga
+*.tif
+*.tiff
+*.psd
+*.bmp
+*.gif
+*.webp
+*.exr
+*.hdr
+*.fbx
+*.FBX
+*.obj
+*.blend
+*.glb
+*.gltf
+*.bin
+*.wav
+*.mp3
+*.ogg
+*.aif
+*.aiff
+*.flac
+*.mp4
+*.ttf
+*.otf
+
+# Internal notes
+/Documentation/
+/PROMPT_*.md
+/CLAUDE.md
+
+# More signing keys
+*.p12
+*.pfx
+*.pem

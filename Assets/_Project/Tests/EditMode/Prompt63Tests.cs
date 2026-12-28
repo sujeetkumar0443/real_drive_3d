@@ -182,7 +182,7 @@ namespace RealDrive.Tests
             Assert.AreEqual("PICK UP THE PASSENGER", TaxiJob.Banner(JobPhase.ToPickup, "", "")); Assert.AreEqual("DRIVE TO THE DROP-OFF", TaxiJob.Banner(JobPhase.Riding, "", "")); var hud = Hud(1920, 1080);
             foreach (var t in new[] { TaxiJob.Banner(JobPhase.ToPickup, "Tom", ""), TaxiJob.Banner(JobPhase.Boarding, "Carlos", ""), TaxiJob.Banner(JobPhase.Riding, "", "ELECTRONICS MARKET"), TaxiJob.Banner(JobPhase.Riding, "", "INTERNATIONAL CONVENTION CENTRE") })
             {
-                hud.SetTimer(80f); hud.SetObjective(t); Assert.AreEqual(t, hud.missionText.text); hud.missionText.ForceMeshUpdate(); Assert.LessOrEqual(hud.missionText.renderedWidth, hud.missionText.rectTransform.rect.width + 1f, t); Assert.AreEqual(1, hud.missionText.textInfo.lineCount);
+                hud.SetTimer(80f); hud.SetObjective(t); Assert.AreEqual(t, System.Text.RegularExpressions.Regex.Replace(hud.missionText.text, "</?color[^>]*>", "")); hud.missionText.ForceMeshUpdate(); Assert.LessOrEqual(hud.missionText.renderedWidth, hud.missionText.rectTransform.rect.width + 1f, t); Assert.AreEqual(1, hud.missionText.textInfo.lineCount);
             }
             hud.SetTimer(5f); Assert.AreEqual("HURRY, TIME IS RUNNING OUT", hud.missionText.text, "the old warning stays");
         }

@@ -108,7 +108,15 @@ namespace RealDrive.EditorTools
             art.challengesLocked = LevelSelectionBuilder.SaveGraded("mode_challenges", ArtDir + "/mode_challenges_locked.png", 0.6f, 0.45f, 1f);
             EditorUtility.SetDirty(art); AssetDatabase.SaveAssets(); AssetDatabase.Refresh();
             log.AppendLine("mode art: card, card_locked, inset, inset_locked (UiKitPaint)");
+            BuildScreen(theme, log);
+            UiKitBuilder.SetBuildScenes();
+            File.WriteAllText("Logs/ui_mode_build.txt", log.ToString());
+            Debug.Log("[RealDrive] Mode selection screen built.\n" + log);
+        }
 
+        /// <summary>Prefab and scene only; the painted art stays as it is.</summary>
+        internal static void BuildScreen(UITheme theme, System.Text.StringBuilder log)
+        {
             var host = new GameObject("PrefabHost", typeof(RectTransform)); host.AddComponent<Canvas>(); host.AddComponent<CanvasScaler>();
             var screen = ModeSelectionScreen.Build(theme, host.transform);
             string prefabPath = $"{PrefabDir}/ModeSelectionScreen.prefab";
@@ -121,10 +129,7 @@ namespace RealDrive.EditorTools
             new GameObject("UIScreenManager").AddComponent<UIScreenManager>();
             var cam = new GameObject("Camera", typeof(Camera)); cam.GetComponent<Camera>().clearFlags = CameraClearFlags.SolidColor; cam.GetComponent<Camera>().backgroundColor = Color.black;
             EditorSceneManager.SaveScene(scene, $"{SceneDir}/{SceneNames.ModeSelection}.unity");
-            UiKitBuilder.SetBuildScenes();
             log.AppendLine("mode selection screen: prefab " + prefabPath + " and scene ModeSelection (build settings: MainMenu, ModeSelection, World_Test)");
-            File.WriteAllText("Logs/ui_mode_build.txt", log.ToString());
-            Debug.Log("[RealDrive] Mode selection screen built.\n" + log);
         }
     }
 }

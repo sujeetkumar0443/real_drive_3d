@@ -6,11 +6,10 @@ using UnityEngine.UI;
 
 namespace RealDrive.UI
 {
-    /// <summary>"YOUR REWARD": dark overlay, glass panel 760x620, glowing coin bag, big gold "+amount" that counts up (0.8 s, TMP SetText = no string allocation per frame), green OK. Day 7 also shows the taxi and "FREE CAR UNLOCKED!". Ticks only while counting.</summary>
+    /// <summary>"YOUR REWARD": dark overlay, slanted panel, coin pouch, big gold "+amount" that counts up (0.8 s), gold OK. Day 7 also shows the City Taxi and "FREE CAR UNLOCKED!". Ticks only while counting.</summary>
     public sealed class RewardPopup : MonoBehaviour
     {
         public const float CountSeconds = 0.8f;
-        public static readonly Vector2 PanelSize = new Vector2(760f, 620f);
 
         public Image bag, car, glow;
         public TextMeshProUGUI titleText, amountText, freeCarText;
@@ -22,32 +21,24 @@ namespace RealDrive.UI
 
         float _t;
         int _shown = -1;
+        static readonly Vector2 TC = new Vector2(0.5f, 1f), MID = new Vector2(0.5f, 0.5f), BC = new Vector2(0.5f, 0f);
 
-        public static RewardPopup Build(UITheme t, CountryArt panelArt, Transform parent)
+        public static RewardPopup Build(UITheme t, Transform parent)
         {
-            var dim = UiFactory.CreateImage("RewardPopup", parent, new Color(0f, 0.02f, 0.06f, 0.8f)); UiFactory.Stretch(dim.rectTransform);
+            var art = SlantArt.Need();
+            var dim = UiFactory.CreateImage("RewardPopup", parent, new Color(0f, 0.01f, 0.03f, 0.9f)); UiFactory.Stretch(dim.rectTransform);
             var pop = dim.gameObject.AddComponent<RewardPopup>();
-            var mid = new Vector2(0.5f, 0.5f);
-            var panel = UiFactory.CreateImage("Panel", dim.transform, Color.white); panel.sprite = panelArt.panel; panel.type = Image.Type.Sliced; panel.raycastTarget = true;
-            UiFactory.Place(panel.rectTransform, mid, mid, Vector2.zero, PanelSize);
-            var top = new Vector2(0.5f, 1f);
-            pop.titleText = KitFactory.Text(t, "Title", panel.transform, "YOUR REWARD", 62, TextAlignmentOptions.Center, true);
-            pop.titleText.enableVertexGradient = true; pop.titleText.colorGradient = new VertexGradient(Color.white, Color.white, new Color(0.35f, 0.72f, 1f), new Color(0.35f, 0.72f, 1f));
-            pop.titleText.outlineWidth = 0.28f; UiFactory.Place(pop.titleText.rectTransform, top, top, new Vector2(0f, -30f), new Vector2(680f, 84f));
-            pop.glow = UiFactory.CreateImage("Glow", panel.transform, new Color(1f, 0.8f, 0.3f, 0.55f)); pop.glow.sprite = t.glow; pop.glow.raycastTarget = false;
-            UiFactory.Place(pop.glow.rectTransform, top, mid, new Vector2(0f, -250f), new Vector2(420f, 420f));
-            pop.bag = UiFactory.CreateImage("Bag", panel.transform, Color.white); pop.bag.sprite = IconLibrary.Get(IconId.CoinBag); pop.bag.preserveAspect = true; pop.bag.raycastTarget = false;
-            UiFactory.Place(pop.bag.rectTransform, top, mid, new Vector2(0f, -250f), new Vector2(270f, 270f));
-            pop.car = UiFactory.CreateImage("Car", panel.transform, Color.white); pop.car.sprite = IconLibrary.Get(IconId.CarGarage); pop.car.preserveAspect = true; pop.car.raycastTarget = false;
-            UiFactory.Place(pop.car.rectTransform, top, mid, new Vector2(150f, -250f), new Vector2(230f, 230f));
-            pop.amountText = KitFactory.Text(t, "Amount", panel.transform, "+0", 92, TextAlignmentOptions.Center, true, new Color(1f, 0.82f, 0.2f));
-            pop.amountText.fontStyle = FontStyles.Bold | FontStyles.Italic; pop.amountText.outlineWidth = 0.3f; pop.amountText.outlineColor = new Color(0.35f, 0.18f, 0f);
-            UiFactory.Place(pop.amountText.rectTransform, top, top, new Vector2(0f, -400f), new Vector2(600f, 110f));
-            pop.freeCarText = KitFactory.Text(t, "FreeCar", panel.transform, "FREE CAR UNLOCKED!", 34, TextAlignmentOptions.Center, true, new Color(0.45f, 1f, 0.75f));
-            UiFactory.Place(pop.freeCarText.rectTransform, top, top, new Vector2(0f, -498f), new Vector2(640f, 46f));
-            pop.okButton = KitFactory.Button(t, "Ok", panel.transform, "OK", ButtonVariant.Green, new Vector2(330f, 90f), UiIcon.None, null, false);   // no shimmer here: the screen keeps at most 2 (TODAY card + CLAIM)
-            UiFactory.Place((RectTransform)pop.okButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(330f, 90f));
-            var dark = new Color(0.02f, 0.10f, 0.07f); pop.okButton.label.color = dark; pop.okButton.label.outlineWidth = 0f; pop.okButton.label.fontStyle = FontStyles.Bold | FontStyles.Italic;
+            var panel = SlantKit.Pic("Panel", dim.transform, art.tile); SlantKit.Plate(panel, 28f); panel.raycastTarget = true; UiFactory.Place(panel.rectTransform, MID, MID, Vector2.zero, new Vector2(820f, 720f));
+            var back = SlantKit.Pic("Back", panel.transform, art.tile); SlantKit.Plate(back, 28f); UiFactory.Stretch(back.rectTransform);   // a second coat: the cards must not show through
+            SlantPage.GoldLine(panel.transform);
+            pop.titleText = SlantKit.MetalTitle(art, "Title", panel.transform, "YOUR REWARD", 68f, 0.6f); pop.titleText.alignment = TextAlignmentOptions.Center;
+            UiFactory.Place(pop.titleText.rectTransform, TC, TC, new Vector2(0f, -34f), new Vector2(720f, 94f));
+            pop.glow = SlantKit.Pic("Glow", panel.transform, art.flare, SlantKit.Hex(0xffb000, 0.7f));
+            pop.bag = SlantKit.Pic("Bag", panel.transform, art.pouch); pop.bag.preserveAspect = true;
+            pop.car = SlantKit.Pic("Car", panel.transform, art.cityTaxi); pop.car.preserveAspect = true;
+            pop.amountText = SlantKit.Text(art, "Amount", panel.transform, "+0", SlantWeight.Black, 88f, SlantKit.Gold, TextAlignmentOptions.Center);
+            pop.freeCarText = SlantKit.Text(art, "FreeCar", panel.transform, "FREE CAR UNLOCKED!", SlantWeight.Black, 34f, Color.white, TextAlignmentOptions.Center, 2f);
+            pop.okButton = SlantKit.GoldButton(art, "Ok", panel.transform, "OK", BC, 0f, 30f, 300f, 82f, 50f, 24f);   // no shimmer here: the screen keeps at most 2 (TODAY card + CLAIM)
             pop.enabled = false; dim.gameObject.SetActive(false);
             return pop;
         }
@@ -61,19 +52,19 @@ namespace RealDrive.UI
             Wire();
             Amount = amount; _t = 0f; _shown = -1; Counting = amount > 0;
             car.gameObject.SetActive(freeCar); freeCarText.gameObject.SetActive(freeCar);
-            // normal: big bag, amount low. Day 7: smaller bag + car, amount and "FREE CAR UNLOCKED!" moved up so nothing touches OK
-            var top = new Vector2(0.5f, 1f); var mid = new Vector2(0.5f, 0.5f); float sz = freeCar ? 200f : 270f;
-            UiFactory.Place(bag.rectTransform, top, mid, new Vector2(freeCar ? -125f : 0f, freeCar ? -215f : -250f), new Vector2(sz, sz));
-            UiFactory.Place(car.rectTransform, top, mid, new Vector2(135f, -215f), new Vector2(210f, 210f));
-            UiFactory.Place(glow.rectTransform, top, mid, new Vector2(0f, freeCar ? -215f : -250f), new Vector2(420f, 420f));
-            UiFactory.Place(amountText.rectTransform, top, top, new Vector2(0f, freeCar ? -330f : -400f), new Vector2(600f, 110f));
-            UiFactory.Place(freeCarText.rectTransform, top, top, new Vector2(0f, -440f), new Vector2(640f, 46f));
+            // normal: big pouch. Day 7: smaller pouch + car, amount and "FREE CAR UNLOCKED!" moved up so nothing touches OK
+            var size = freeCar ? new Vector2(230f, 210f) : new Vector2(330f, 280f); float y = freeCar ? -250f : -280f;
+            UiFactory.Place(bag.rectTransform, TC, MID, new Vector2(freeCar ? -170f : 0f, y), size);
+            UiFactory.Place(car.rectTransform, TC, MID, new Vector2(150f, y), new Vector2(360f, 230f));
+            UiFactory.Place(glow.rectTransform, TC, MID, new Vector2(0f, y), new Vector2(720f, 560f));
+            UiFactory.Place(amountText.rectTransform, TC, TC, new Vector2(0f, freeCar ? -370f : -420f), new Vector2(640f, 130f));
+            UiFactory.Place(freeCarText.rectTransform, TC, TC, new Vector2(0f, -510f), new Vector2(640f, 46f));
             gameObject.SetActive(true); enabled = Counting; Sfx.Play(SfxId.UiOpen, 0.7f);
             SetShown(0);
             if (!Counting) Finish();
         }
 
-        void SetShown(int v) { if (v == _shown) return; _shown = v; amountText.SetText("+{0}", v); }
+        void SetShown(int v) { if (v == _shown) return; _shown = v; amountText.text = "+" + v.ToString("N0"); }
 
         void Update()
         {
@@ -85,7 +76,7 @@ namespace RealDrive.UI
         }
 
         /// <summary>Jump to the final number (also used by tests and stills).</summary>
-        public void Finish() { Counting = false; enabled = false; _shown = Amount; amountText.text = "+" + Amount; }
+        public void Finish() { Counting = false; enabled = false; _shown = Amount; amountText.text = "+" + Amount.ToString("N0"); }
 
         void Ok() { if (gameObject.activeSelf) Sfx.Play(SfxId.UiClose, 0.7f); gameObject.SetActive(false); OnOk?.Invoke(); }
         public void Close() { Ok(); }

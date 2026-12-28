@@ -58,6 +58,9 @@ namespace RealDrive.UI
         [Tooltip("Master switch for the light sweep on the main buttons (also see UIShimmer.Enabled for a runtime Settings option).")] public bool shimmerEnabled = true;
         public Sprite shimmerStreak;
 
+        [Header("Brand")]
+        [Tooltip("The OPEN CITY TAXI logo (transparent picture) of Splash and Loading. Set by Real Drive > UI > Build Logo.")] public Sprite logo;
+
         [Header("Screen background")]
         [Tooltip("Plain dark navy vertical gradient used by every screen until a real background sprite is assigned on the screen.")] public Sprite backgroundGradient;
 
@@ -92,7 +95,7 @@ namespace RealDrive.UI
             Need(roundedRect, "roundedRect"); Need(panel, "panel"); Need(cardFrame, "cardFrame"); Need(cardFrameSelected, "cardFrameSelected"); Need(tag, "tag");
             Need(sliderTrack, "sliderTrack"); Need(sliderFill, "sliderFill"); Need(sliderHandle, "sliderHandle"); Need(selectorOff, "selectorOff"); Need(selectorOn, "selectorOn");
             Need(progressTrack, "progressTrack"); Need(progressFill, "progressFill"); Need(topBarBand, "topBarBand"); Need(coinPill, "coinPill"); Need(plusButton, "plusButton");
-            Need(backgroundGradient, "backgroundGradient"); Need(avatarFrame, "avatarFrame"); Need(glow, "glow"); Need(lightStreak, "lightStreak"); Need(circle, "circle"); Need(shimmerStreak, "shimmerStreak");
+            Need(backgroundGradient, "backgroundGradient"); Need(avatarFrame, "avatarFrame"); Need(glow, "glow"); Need(lightStreak, "lightStreak"); Need(circle, "circle"); Need(logo, "logo"); Need(shimmerStreak, "shimmerStreak");
             if (portraits == null || portraits.Length != 6) missing.Add("portraits"); else for (int k = 0; k < 6; k++) Need(portraits[k], "portrait " + k);
             foreach (UiIcon i in Enum.GetValues(typeof(UiIcon))) if (i != UiIcon.None) Need(Icon(i), "icon " + i);
             return missing.Count == 0;

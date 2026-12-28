@@ -128,20 +128,19 @@ namespace RealDrive.Tests
             var s = Make(new FakeLoader());
             foreach (var want in new[] { "SETTINGS", "SOUND EFFECTS", "MUSIC", "VIBRATION", "GRAPHICS", "CONTROLS", "SENSITIVITY", "LOW", "MEDIUM", "HIGH", "ARROWS", "TILT", "WHEEL", "PRIVACY POLICY", "RATE US", "VERSION " + Application.version })
                 StringAssert.Contains(want, AllText(s));
-            Assert.AreSame(IconLibrary.Get(IconId.Shield), s.privacyButton.icon.sprite); Assert.AreSame(IconLibrary.Get(IconId.Star), s.rateButton.icon.sprite);
             Assert.AreEqual("60", s.valueText.text);
             Assert.IsFalse(AllText(s).ToUpperInvariant().Contains("APPLY"), "no Apply button: settings save at once");
         }
 
         [Test] public void Toggles_FlipAndPersist_WithTheRightLook()
         {
-            var settings = NewSettings(); var s = Make(new FakeLoader(), settings); var t = Theme();
-            Assert.AreEqual("ON", s.soundToggle.label.text); Assert.AreSame(t.Icon(UiIcon.Check), s.soundToggle.icon.sprite); Assert.AreSame(t.Button(ButtonVariant.Green).normal, s.soundToggle.GetComponent<Image>().sprite);
+            var settings = NewSettings(); var s = Make(new FakeLoader(), settings); var art = SlantArt.Need();
+            Assert.AreEqual("ON", s.soundToggle.label.text); Assert.AreSame(art.switchOn, s.soundToggle.GetComponent<Image>().sprite); float knobOn = s.soundToggle.icon.rectTransform.anchoredPosition.x;
             s.soundToggle.Click();
             Assert.IsFalse(settings.SoundOn); Assert.IsFalse(NewSettings().SoundOn, "saved at once");
-            Assert.AreEqual("OFF", s.soundToggle.label.text); Assert.AreSame(t.Icon(UiIcon.Close), s.soundToggle.icon.sprite); Assert.AreSame(t.Button(ButtonVariant.Red).normal, s.soundToggle.GetComponent<Image>().sprite);
-            Assert.AreEqual(Color.white, s.soundToggle.label.color, "OFF text is white");
-            Assert.AreNotEqual(Color.white, (Color)s.musicToggle.label.color, "ON text is dark");
+            Assert.AreEqual("OFF", s.soundToggle.label.text); Assert.AreSame(art.switchOff, s.soundToggle.GetComponent<Image>().sprite); Assert.Less(s.soundToggle.icon.rectTransform.anchoredPosition.x, knobOn, "the knob moves left");
+            Assert.AreNotEqual((Color)s.musicToggle.label.color, (Color)s.soundToggle.label.color, "OFF text is grey");
+            Assert.Less(((Color)s.musicToggle.label.color).r, 0.2f, "ON text is dark");
             s.soundToggle.Click(); Assert.IsTrue(settings.SoundOn); Assert.IsTrue(NewSettings().SoundOn);
             s.musicToggle.Click(); Assert.IsFalse(settings.MusicOn); Assert.IsTrue(settings.SoundOn, "toggles are independent");
             Haptics.Settings = settings; int before = Haptics.RequestCount;
@@ -149,10 +148,10 @@ namespace RealDrive.Tests
             s.vibrationToggle.Click(); Assert.IsTrue(settings.VibrationOn); Assert.AreEqual(before + 1, Haptics.RequestCount, "turning it on confirms with one buzz");
         }
 
-        [Test] public void Toggles_AreSlantedKitButtons_NotPillSwitches()
+        [Test] public void Toggles_ArePillSwitchButtons()
         {
             var s = Make(new FakeLoader());
-            foreach (var b in new[] { s.soundToggle, s.musicToggle, s.vibrationToggle }) { Assert.AreEqual(new Vector2(200f, 66f), Size(b)); Assert.IsNotNull(b.GetComponent<UIButton>()); Assert.IsNull(b.GetComponent<Toggle>()); Assert.IsNull(b.shimmer); }
+            foreach (var b in new[] { s.soundToggle, s.musicToggle, s.vibrationToggle }) { Assert.AreEqual(new Vector2(170f, 55f), Size(b)); Assert.IsNotNull(b.GetComponent<UIButton>()); Assert.IsNull(b.GetComponent<Toggle>()); Assert.IsNull(b.shimmer); }
         }
 
         [Test] public void Selectors_SelectExactlyOneOption_AndSaveIt()
@@ -240,7 +239,7 @@ namespace RealDrive.Tests
         {
             var s = Make(new FakeLoader()); s.slider.Simulate(0.4f);
             Assert.AreEqual(0.4f, s.slider.handle.anchorMin.x, 1e-5f); Assert.AreEqual(0.4f, s.slider.fill.anchorMax.x, 1e-5f);
-            Assert.AreEqual(new Vector2(50f, 60f), s.slider.handle.sizeDelta);
+            Assert.AreEqual(new Vector2(47.5f, 47.5f), s.slider.handle.sizeDelta);
         }
 
         // ------------------------------------------------------------------ navigation
@@ -367,7 +366,7 @@ namespace RealDrive.Tests
         {
             var s = Make(new FakeLoader());
             s.privacyButton.Click(); Assert.IsTrue(s.toast.IsShowing); Assert.AreEqual("PAGE COULD NOT BE OPENED", s.toast.text.text, "the address is set, but the Editor opens nothing");
-            s.toast.Hide(); s.rateButton.Click(); Assert.IsTrue(s.toast.IsShowing); Assert.AreEqual("LINK NOT SET YET", s.toast.text.text);
+            s.toast.Hide(); s.rateButton.Click(); Assert.IsTrue(s.toast.IsShowing); Assert.AreEqual("PLAY STORE COULD NOT BE OPENED", s.toast.text.text);
             Assert.IsNull(AppLinks.LastOpened, "nothing was opened");
             AppLinks.PrivacyOverride = ""; s.toast.Hide(); s.privacyButton.Click(); Assert.IsTrue(s.toast.IsShowing, "an empty URL always toasts"); Assert.AreEqual("LINK NOT SET YET", s.toast.text.text);
         }
@@ -385,18 +384,16 @@ namespace RealDrive.Tests
         // ------------------------------------------------------------------ layout
         [Test] public void Layout_MatchesTheReferenceNumbers()
         {
-            var s = Make(new FakeLoader());
-            Assert.AreEqual(new Vector2(460f, 230f), Pos(s.panel)); Assert.AreEqual(new Vector2(1000f, 800f), Size(s.panel));
-            Assert.AreEqual(new Vector2(760f, 196f), Pos(s.banner)); Assert.AreEqual(new Vector2(400f, 100f), Size(s.banner));
-            Assert.AreEqual(new Vector2(40f, 30f), Pos(s.backButton)); Assert.AreEqual(new Vector2(110f, 86f), Size(s.backButton));
-            for (int i = 0; i < 6; i++) { Assert.AreEqual(new Vector2(510f, 314f + 92f * i), Pos(s.rows[i]), "row " + i); Assert.AreEqual(new Vector2(900f, 80f), Size(s.rows[i])); }
-            Assert.AreEqual(314f, 230f + 84f, "first row = panel + 84");
+            var s = Make(new FakeLoader());   // layout_06 pixels x 1.25
+            Assert.AreEqual(new Vector2(115f, 76.25f), Pos(s.backButton)); Assert.AreEqual(new Vector2(120f, 82.5f), Size(s.backButton));
+            for (int i = 0; i < 6; i++) { Assert.AreEqual(new Vector2(312.5f, 155f + 105f * i), Pos(s.rows[i]), "row " + i); Assert.AreEqual(new Vector2(1295f, 90f), Size(s.rows[i])); }
             Assert.IsFalse(s.adPrivacyButton.gameObject.activeSelf, "AD PRIVACY only when Google's consent library asks for it");
-            Assert.AreEqual(250f, Size(s.privacyButton).x); Assert.AreEqual(250f, Size(s.rateButton).x); Assert.AreEqual(84f, Size(s.privacyButton).y);
-            Assert.AreEqual(510f, Pos(s.privacyButton).x); Assert.AreEqual(1160f, Pos(s.rateButton).x);
-            Assert.AreEqual(960f, Pos(s.saveButton).x + Size(s.saveButton).x / 2f, "SAVE is at the bottom centre");
-            Assert.AreEqual(90f, Pos(s.saveButton).x - (Pos(s.privacyButton).x + Size(s.privacyButton).x)); Assert.AreEqual(90f, Pos(s.rateButton).x - (Pos(s.saveButton).x + Size(s.saveButton).x));
-            Assert.AreEqual(Pos(s.privacyButton).y, Pos(s.rateButton).y);
+            var links = new[] { s.privacyButton, s.rateButton, s.creditsButton };
+            foreach (var b in links) Assert.AreEqual(new Vector2(312.5f, 82.5f), Size(b));
+            Assert.AreEqual(960f, ((RectTransform)s.rateButton.transform).anchoredPosition.x, 0.01f, "three links: the middle one in the middle");
+            Assert.AreEqual(960f, ((RectTransform)s.saveButton.transform).anchoredPosition.x, 0.01f, "SAVE is at the bottom centre");
+            s.adPrivacyButton.gameObject.SetActive(true); s.PlaceLinks();
+            Assert.AreEqual(1920f, ((RectTransform)s.privacyButton.transform).anchoredPosition.x + ((RectTransform)s.creditsButton.transform).anchoredPosition.x, 0.01f, "four links are centred too");
         }
 
         [Test] public void Layout_SelectorAndSliderSizes()
@@ -405,31 +402,30 @@ namespace RealDrive.Tests
             foreach (var sel in new[] { s.graphics, s.controls })
             {
                 Assert.AreEqual(3, sel.Count);
-                foreach (var seg in sel.segments) Assert.AreEqual(new Vector2(150f, 62f), seg.rectTransform.sizeDelta);
-                foreach (var h in sel.hitAreas) { Assert.AreEqual(150f, h.sizeDelta.x); Assert.GreaterOrEqual(h.sizeDelta.y, 90f, "hit area >= 90 px"); }
+                foreach (var seg in sel.segments) Assert.AreEqual(new Vector2(212.5f, 62.5f), seg.rectTransform.sizeDelta);
+                foreach (var h in sel.hitAreas) { Assert.AreEqual(220f, h.sizeDelta.x); Assert.GreaterOrEqual(h.sizeDelta.y, 90f, "hit area >= 90 px"); }
                 Assert.AreEqual(1, sel.GetComponentsInChildren<SegmentedOption>(true).Count(o => o.index == 0));
             }
-            Assert.GreaterOrEqual(s.slider.Area.sizeDelta.y, 90f); Assert.AreEqual(new Vector2(50f, 60f), s.slider.handle.sizeDelta);
+            Assert.GreaterOrEqual(s.slider.Area.sizeDelta.y, 90f); Assert.AreEqual(new Vector2(47.5f, 47.5f), s.slider.handle.sizeDelta);
             Assert.IsTrue(s.slider.Area.GetComponent<Image>().raycastTarget, "the padded strip takes the touch");
         }
 
-        [Test] public void Layout_BottomButtonsAndVersion_FitInsidePanel_With20pxSpace()
+        [Test] public void Layout_VersionIsUnderSave()
         {
             var s = Make(new FakeLoader());
-            var panel = WorldRect(s.panel); var btn = WorldRect((RectTransform)s.privacyButton.transform); var ver = WorldRect(s.versionText.rectTransform);
-            Assert.GreaterOrEqual(btn.yMin - ver.yMax, 20f - 1e-3f, "VERSION is >= 20 px below the buttons");
-            Assert.GreaterOrEqual(ver.yMin, panel.yMin, "inside the panel"); Assert.LessOrEqual(ver.yMax, panel.yMax);
-            Assert.GreaterOrEqual(Pos(s.versionText).y - (Pos(s.privacyButton).y + 84f), 20f, "reference pixels");
+            var save = WorldRect((RectTransform)s.saveButton.transform); var ver = WorldRect(s.versionText.rectTransform); var link = WorldRect((RectTransform)s.privacyButton.transform);
+            Assert.GreaterOrEqual(save.yMin - ver.yMax, 0f, "VERSION is under SAVE"); Assert.GreaterOrEqual(link.yMin - save.yMax, 20f, "SAVE is under the links");
         }
 
         [Test] public void EveryTouchTarget_IsAtLeast90pxHigh()
         {
             var s = Make(new FakeLoader());
-            foreach (var b in new[] { s.soundToggle, s.musicToggle, s.vibrationToggle, s.backButton, s.saveButton, s.closeButton })
+            foreach (var b in new[] { s.soundToggle, s.musicToggle, s.vibrationToggle })
             {
                 float best = b.GetComponentsInChildren<Image>(true).Where(i => i.raycastTarget).Max(i => i.rectTransform.rect.height); Assert.GreaterOrEqual(best, 90f, b.name);
             }
-            Assert.GreaterOrEqual(Size(s.privacyButton).y, 84f);   // the big link buttons are 84 high (spec)
+            foreach (var b in new[] { s.backButton, s.saveButton, s.closeButton, s.privacyButton, s.rateButton, s.creditsButton })
+            { var i = b.GetComponent<Image>(); Assert.GreaterOrEqual(i.rectTransform.rect.height - i.raycastPadding.y - i.raycastPadding.w, 90f - 0.01f, b.name); }
             foreach (var h in s.graphics.hitAreas.Concat(s.controls.hitAreas)) Assert.GreaterOrEqual(h.sizeDelta.y, 90f);
         }
 
@@ -439,7 +435,7 @@ namespace RealDrive.Tests
             var s = Make(new FakeLoader(), null, w, h);
             var buttons = new List<RectTransform>(); s.CollectButtons(buttons); Assert.GreaterOrEqual(buttons.Count, 9);
             Assert.AreEqual(0, s.GetComponentsInChildren<AdSlot>(true).Length);
-            s.adPrivacyButton.gameObject.SetActive(true); var privacy = WorldRect((RectTransform)s.adPrivacyButton.transform);
+            s.adPrivacyButton.gameObject.SetActive(true); s.PlaceLinks(); var privacy = WorldRect((RectTransform)s.adPrivacyButton.transform);
             foreach (var b in buttons) if (b != s.adPrivacyButton.transform) Assert.IsFalse(privacy.Overlaps(WorldRect(b)), b.name + " at " + w + "x" + h);
         }
 
@@ -448,7 +444,7 @@ namespace RealDrive.Tests
         {
             var s = Make(new FakeLoader(), null, w, h);
             var screen = Rect.MinMaxRect(-w / 2f - 0.5f, -h / 2f - 0.5f, w / 2f + 0.5f, h / 2f + 0.5f);
-            foreach (var rt in new[] { s.panel, (RectTransform)s.backButton.transform, s.versionText.rectTransform })
+            foreach (var rt in new[] { s.design, (RectTransform)s.backButton.transform, (RectTransform)s.closeButton.transform, s.versionText.rectTransform })
             { var r = WorldRect(rt); Assert.IsTrue(screen.Contains(r.min) && screen.Contains(r.max), rt.name + " " + r); }
         }
 
@@ -475,7 +471,7 @@ namespace RealDrive.Tests
             StringAssert.Contains(GameCredits.CmuLine, s.credits.body.text);
             StringAssert.Contains("version " + Application.version, s.credits.body.text);
             StringAssert.Contains("[Studio name goes here]", s.credits.body.text);
-            foreach (var want in new[] { "Quaternius", "Daniel Zhabotinsky", "Russo One", "Noto Color Emoji", "Made with Unity", "Placeholder audio" }) StringAssert.Contains(want, s.credits.body.text);
+            foreach (var want in new[] { "Quaternius", "Daniel Zhabotinsky", "Russo One", "Barlow Condensed", "flag-icons", "Panayiotis Lipiridis", "Made with Unity", "Placeholder audio" }) StringAssert.Contains(want, s.credits.body.text);
             s.credits.okButton.Click(); Assert.IsFalse(s.credits.IsOpen, "OK closes");
             s.creditsButton.Click(); s.credits.closeButton.Click(); Assert.IsFalse(s.credits.IsOpen, "X closes");
             Assert.AreEqual(0, loader.Calls, "Settings stays open");
@@ -509,7 +505,7 @@ namespace RealDrive.Tests
             foreach (var t in new[] { typeof(SettingsScreen), typeof(SettingsSlider), typeof(SegmentedSelector), typeof(SegmentedOption) })
                 Assert.IsNull(t.GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public), t.Name + " has no Update");
             Assert.AreEqual(0, s.GetComponentsInChildren<LayoutGroup>(true).Length); Assert.AreEqual(0, s.GetComponentsInChildren<Canvas>(true).Length, "one canvas: the host's");
-            Assert.AreEqual(BackgroundId.SharedRoad, s.Background.id); Assert.AreEqual(0.38f, s.Background.Overlay.color.a, 1e-4f); Assert.IsTrue(s.Background.Vignette.gameObject.activeSelf);
+            Assert.AreEqual(BackgroundId.SharedRoad, s.Background.id); Assert.AreEqual(SettingsScreen.MenuDim, s.Background.Overlay.color.a, 1e-4f);
             foreach (var t in s.GetComponentsInChildren<TextMeshProUGUI>(true)) Assert.IsFalse(t.raycastTarget, t.name);
         }
 
@@ -520,7 +516,7 @@ namespace RealDrive.Tests
             Assert.IsTrue(File.Exists("Assets/_Project/Scenes/Settings.unity"));
             var scenes = EditorBuildSettings.scenes.Select(x => Path.GetFileNameWithoutExtension(x.path)).ToList();
             Assert.GreaterOrEqual(scenes.IndexOf("MainMenu"), 0); Assert.AreEqual(scenes.IndexOf("MainMenu") + 1, scenes.IndexOf("Settings"), "Settings comes right after MainMenu");
-            var art = SettingsArt.Load(); Assert.IsNotNull(art); Assert.IsTrue(art.Complete);
+            var art = SlantArt.Need(); Assert.IsNotNull(art.switchOn); Assert.IsNotNull(art.switchOff); Assert.IsNotNull(art.knob);
             Assert.IsNotNull(Theme().Button(ButtonVariant.Red).normal, "red variant exists");
         }
 

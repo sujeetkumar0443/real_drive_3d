@@ -129,6 +129,16 @@ namespace RealDrive.Tests
             Assert.AreEqual(0f, r.Throttle); Assert.AreEqual(1f, r.Brake); Assert.IsFalse(r.Reverse);
         }
 
+        [Test] public void PedalLogic_PushedAgainstTheGear_PedalsStillStopTheCar()
+        {
+            var r = PedalLogic.Resolve(0f, 1f, -4f, false);   // bounced backwards, brake pressed
+            Assert.IsFalse(r.Reverse); Assert.AreEqual(1f, r.Brake); Assert.AreEqual(0f, r.Throttle);
+            r = PedalLogic.Resolve(1f, 0f, -4f, false);       // bounced backwards, gas pressed
+            Assert.IsFalse(r.Reverse); Assert.AreEqual(1f, r.Brake); Assert.AreEqual(0f, r.Throttle);
+            r = PedalLogic.Resolve(0f, 1f, 4f, true);         // in reverse, pushed forwards, brake pressed
+            Assert.IsFalse(r.Reverse); Assert.AreEqual(1f, r.Brake); Assert.AreEqual(0f, r.Throttle);
+        }
+
         [Test] public void PedalLogic_BrakeWhenStopped_SelectsReverse()
         {
             var r = PedalLogic.Resolve(0f, 1f, 0.1f, false);

@@ -31,7 +31,7 @@ namespace RealDrive.EditorTools
         {
             var theme = UITheme.Load(); if (theme == null) throw new Exception("UITheme missing: run Real Drive > UI > Build UI Kit first");
             var host = new GameObject("PrefabHost", typeof(RectTransform)); host.AddComponent<Canvas>(); host.AddComponent<CanvasScaler>();
-            var prefab = PrefabUtility.SaveAsPrefabAsset(PrivacyScreen.Build(theme, host.transform, Edge(theme)).gameObject, Prefab); UnityEngine.Object.DestroyImmediate(host);
+            var prefab = PrefabUtility.SaveAsPrefabAsset(PrivacyScreen.Build(theme, host.transform).gameObject, Prefab); UnityEngine.Object.DestroyImmediate(host);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             PrefabUtility.InstantiatePrefab(prefab, UiFactory.CreateCanvas("PrivacyCanvas", 0).transform);

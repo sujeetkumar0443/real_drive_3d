@@ -29,63 +29,70 @@ namespace RealDrive.UI
 
         public static CreateProfileDialog Build(UITheme t, Transform parent)
         {
-            var dim = UiFactory.CreateImage("CreateDialog", parent, new Color(0f, 0.02f, 0.06f, 0.82f)); UiFactory.Stretch(dim.rectTransform);
+            var art = SlantArt.Need();
+            var dim = UiFactory.CreateImage("CreateDialog", parent, Color.black); UiFactory.Stretch(dim.rectTransform);
             var d = dim.gameObject.AddComponent<CreateProfileDialog>();
-            var panel = KitFactory.Panel(t, "Panel", dim.transform, new Vector2(900, 660));
+            UIBackground.Build(dim.transform, BackgroundId.SharedRoad, t.backgroundGradient); SlantDialog.Dim(dim.transform, SlantDialog.Shade);
             var c = new Vector2(0.5f, 0.5f);
+            var panel = SlantDialog.Box(art, "Panel", dim.transform, Vector2.zero, new Vector2(740f, 560f) * SlantKit.U);
 
-            var ban = KitFactory.Banner(t, "TitleBanner", panel.transform, new Vector2(560, 92));
-            UiFactory.Place(ban.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(560, 92));
-            d.titleText = KitFactory.Text(t, "Title", ban.transform, "NEW DRIVER", 40, TextAlignmentOptions.Center, true);
-            UiFactory.Stretch(d.titleText.rectTransform); d.titleText.rectTransform.offsetMin = new Vector2(20, 8); d.titleText.rectTransform.offsetMax = new Vector2(-20, 0);
+            d.titleText = SlantDialog.Title(art, panel.transform, "NEW DRIVER", 30f, 26f, 680f, 72f, 64f);
 
             // name field
-            var outline = UiFactory.CreateImage("NameFieldOutline", panel.transform, new Color(t.cyan.r, t.cyan.g, t.cyan.b, 0.7f)); outline.sprite = t.roundedRect; outline.type = Image.Type.Sliced; outline.raycastTarget = false;
-            UiFactory.Place(outline.rectTransform, c, c, new Vector2(0, 140), new Vector2(726, 96));
-            var field = UiFactory.CreateImage("NameField", panel.transform, new Color(0.02f, 0.05f, 0.14f, 1f)); field.sprite = t.roundedRect; field.type = Image.Type.Sliced;
-            UiFactory.Place(field.rectTransform, c, c, new Vector2(0, 140), new Vector2(720, 90));
-            var viewport = UiFactory.CreateRect("TextViewport", field.transform); UiFactory.Stretch(viewport); viewport.offsetMin = new Vector2(26, 8); viewport.offsetMax = new Vector2(-26, -8);
+            var outline = SlantKit.Pic("NameFieldOutline", panel.transform, null, SlantKit.Gold); SlantKit.Put(outline.rectTransform, 80f, 134f, 580f, 84f);
+            var field = SlantKit.Pic("NameField", panel.transform, null, SlantKit.Hex(0x05070d)); field.raycastTarget = true; SlantKit.Put(field.rectTransform, 81.6f, 135.6f, 576.8f, 80.8f);
+            var viewport = UiFactory.CreateRect("TextViewport", field.transform); UiFactory.Stretch(viewport); viewport.offsetMin = new Vector2(34f, 8f); viewport.offsetMax = new Vector2(-34f, -8f);
             viewport.gameObject.AddComponent<RectMask2D>();
-            var txt = KitFactory.Text(t, "Text", viewport, "", t.bodySize + 2, TextAlignmentOptions.Left, false); UiFactory.Stretch(txt.rectTransform);
-            txt.raycastTarget = true;
-            var ph = KitFactory.Text(t, "Placeholder", viewport, "ENTER NAME", t.bodySize + 2, TextAlignmentOptions.Left, false, t.mutedText); UiFactory.Stretch(ph.rectTransform);
+            var txt = SlantKit.Text(art, "Text", viewport, "", SlantWeight.Bold, 36f, Color.white); UiFactory.Stretch(txt.rectTransform); txt.fontStyle = FontStyles.Normal; txt.enableAutoSizing = false; txt.raycastTarget = true;
+            var ph = SlantKit.Text(art, "Placeholder", viewport, "ENTER NAME", SlantWeight.Bold, 36f, SlantKit.Hex(0x59637a)); UiFactory.Stretch(ph.rectTransform);
             d.input = field.gameObject.AddComponent<TMP_InputField>();
-            d.input.textViewport = viewport; d.input.textComponent = txt; d.input.placeholder = ph; d.input.targetGraphic = field;
+            d.input.textViewport = viewport; d.input.textComponent = txt; d.input.placeholder = ph; d.input.targetGraphic = field; d.input.transition = Selectable.Transition.None;
             d.input.characterLimit = ProfileService.MaxNameLength; d.input.lineType = TMP_InputField.LineType.SingleLine; d.input.contentType = TMP_InputField.ContentType.Standard;
-            d.input.caretColor = Color.white; d.input.customCaretColor = true; d.input.selectionColor = new Color(t.electricBlue.r, t.electricBlue.g, t.electricBlue.b, 0.5f);
+            d.input.caretColor = Color.white; d.input.customCaretColor = true; d.input.selectionColor = new Color(1f, 0.76f, 0.1f, 0.45f);
             d.input.richText = false; d.input.pointSize = txt.fontSize;
 
-            d.errorText = KitFactory.Text(t, "Error", panel.transform, "", t.smallSize, TextAlignmentOptions.Center, false, new Color(1f, 0.45f, 0.45f));
-            UiFactory.Place(d.errorText.rectTransform, c, c, new Vector2(0, 70), new Vector2(760, 40));
-
-            var lbl = KitFactory.Text(t, "ColorLabel", panel.transform, "AVATAR COLOUR", t.smallSize, TextAlignmentOptions.Center, false, t.cyan);
-            UiFactory.Place(lbl.rectTransform, c, c, new Vector2(0, 18), new Vector2(500, 36));
+            d.errorText = SlantDialog.Line(art, "Error", panel.transform, "", 40f, 220f, 660f, 28f, 20f, SlantKit.Hex(0xff7a6c), 1f);
+            var lbl = SlantDialog.Line(art, "ColorLabel", panel.transform, "AVATAR COLOUR", 120f, 246f, 500f, 32f, 22f, SlantKit.Gold, 5f);
 
             for (int i = 0; i < ProfileService.ColorCount; i++)
             {
-                float x = (i - 2.5f) * 118f;
-                var ring = UiFactory.CreateImage("Ring" + i, panel.transform, Color.white); ring.sprite = t.circle; ring.raycastTarget = false;
-                UiFactory.Place(ring.rectTransform, c, c, new Vector2(x, -52), new Vector2(98, 98));
-                var dot = UiFactory.CreateImage("Color" + i, panel.transform, ProfileFlow.ColorFor(i)); dot.sprite = t.circle;
-                UiFactory.Place(dot.rectTransform, c, c, new Vector2(x, -52), new Vector2(80, 80));
+                float x = 149f + i * 96f, y = 329f;   // centres, layout pixels
+                var at = new Vector2(x, -y) * SlantKit.U;
+                var ring = SlantKit.Pic("Ring" + i, panel.transform, art.dotRing); UiFactory.Place(ring.rectTransform, new Vector2(0f, 1f), c, at, new Vector2(102f, 102f));
+                var dot = SlantKit.Pic("Color" + i, panel.transform, t.circle, ProfileFlow.ColorFor(i)); dot.raycastTarget = true; UiFactory.Place(dot.rectTransform, new Vector2(0f, 1f), c, at, new Vector2(78f, 78f));
+                dot.raycastPadding = new Vector4(-9f, -9f, -9f, -9f);
+                var gloss = SlantKit.Pic("Gloss", dot.transform, art.dotGloss); UiFactory.Stretch(gloss.rectTransform);
                 var btn = dot.gameObject.AddComponent<Button>(); btn.targetGraphic = dot; btn.transition = Selectable.Transition.None;
                 d.colorDots[i] = dot; d.colorRings[i] = ring;
             }
 
-            var upper = new System.Collections.Generic.List<RectTransform>(); foreach (RectTransform r in panel.transform) if (r != ban.rectTransform) upper.Add(r);
+            var upper = new System.Collections.Generic.List<RectTransform>(); foreach (RectTransform r in panel.transform) upper.Add(r);
+            // hung from the middle of the panel, so that the higher edit layout can move them
+            var half0 = panel.rectTransform.sizeDelta * 0.5f;
+            foreach (var r in upper) { var at = r.anchoredPosition; r.anchorMin = r.anchorMax = c; r.anchoredPosition = new Vector2(at.x - half0.x, at.y + half0.y); }
             d.panel = panel.rectTransform; d.upper = upper.ToArray();
 
-            d.confirm = KitFactory.Button(t, "Confirm", panel.transform, "CONFIRM", ButtonVariant.Green, new Vector2(330, t.buttonHeight));
-            UiFactory.Place((RectTransform)d.confirm.transform, c, c, new Vector2(-240, -235), new Vector2(330, t.buttonHeight));
-            d.skip = KitFactory.Button(t, "Skip", panel.transform, "SKIP", ButtonVariant.Blue, new Vector2(220, 84), UiIcon.None, null, false);
-            UiFactory.Place((RectTransform)d.skip.transform, c, c, new Vector2(55, -235), new Vector2(220, 84));
-            d.cancel = KitFactory.Button(t, "Cancel", panel.transform, "CANCEL", ButtonVariant.Red, new Vector2(220, t.buttonHeight), UiIcon.None, null, false);
-            UiFactory.Place((RectTransform)d.cancel.transform, c, c, new Vector2(295, -235), new Vector2(220, t.buttonHeight));
-            d.countryButton = KitFactory.Button(t, "Country", panel.transform, "COUNTRY", ButtonVariant.Blue, new Vector2(470, 84), UiIcon.None, null, false);
-            UiFactory.Place((RectTransform)d.countryButton.transform, c, c, new Vector2(-155, -125), new Vector2(470, 84));
-            d.genderButton = KitFactory.Button(t, "Gender", panel.transform, "GENDER", ButtonVariant.Blue, new Vector2(290, 84), UiIcon.None, null, false);
-            UiFactory.Place((RectTransform)d.genderButton.transform, c, c, new Vector2(245, -125), new Vector2(290, 84));
+            // the buttons hang from the middle of the panel: the edit layout moves them down
+            UIButton Make(string name, string label, SlantDialog.Look look, float x, float w, float size, Sprite icon = null)
+            {
+                var b = SlantDialog.Button(art, name, panel.transform, label, look, x, 436f, w, 82f, size, icon);
+                var r = (RectTransform)b.transform; var at = r.anchoredPosition; var half = panel.rectTransform.sizeDelta * 0.5f;
+                r.anchorMin = r.anchorMax = c; r.anchoredPosition = new Vector2(at.x - half.x, at.y + half.y); return b;
+            }
+            d.confirm = Make("Confirm", "CONFIRM", SlantDialog.Look.Gold, 50f, 300f, 42f, art.iconCheck);
+            d.skip = Make("Skip", "SKIP", SlantDialog.Look.Dark, 368f, 150f, 34f);
+            d.cancel = Make("Cancel", "CANCEL", SlantDialog.Look.Red, 536f, 160f, 34f);
+            SlantDialog.Shine(t, art, d.confirm);
+            // COUNTRY and GENDER of an existing driver
+            UIButton Row(string name, string label, float x, float w)
+            {
+                var b = SlantDialog.Button(art, name, panel.transform, label, SlantDialog.Look.Dark, 0f, 0f, w, 68f, 32f);
+                var r = (RectTransform)b.transform; r.anchorMin = r.anchorMax = c; r.anchoredPosition = new Vector2(x, -125f); return b;
+            }
+            d.countryButton = Row("Country", "COUNTRY", -155f, 376f);
+            d.genderButton = Row("Gender", "GENDER", 245f, 232f);
             d.countryButton.gameObject.SetActive(false); d.genderButton.gameObject.SetActive(false);
+            var appear = dim.gameObject.AddComponent<SlantAppear>(); appear.target = panel.rectTransform; appear.group = panel.gameObject.AddComponent<CanvasGroup>();
             dim.gameObject.SetActive(false);
             return d;
         }

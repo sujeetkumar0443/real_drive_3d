@@ -55,14 +55,15 @@ namespace RealDrive.Tests
             var own = Drawn(true).OfType<Image>().Where(i => i.sprite != null && !i.sprite.texture.name.StartsWith("hud_atlas_")).Select(i => i.name).ToArray();
             CollectionAssert.AreEquivalent(new[] { "Picture" }, own, "only the steering wheel keeps its own texture");
             foreach (var q in Drawn(true).OfType<HudQuads>()) Assert.AreEqual("hud_atlas_2", q.mainTexture.name, q.name);
-            foreach (var i in _hud.minimap.GetComponentsInChildren<Image>(true).Append(_hud.speedShade).Append(_hud.gearBox)) Assert.AreEqual("hud_atlas_2", i.sprite.texture.name, i.name + ": map box and speedometer are one draw call");
+            foreach (var i in _hud.minimap.GetComponentsInChildren<Image>(true).Append(_hud.gearBox)) Assert.AreEqual("hud_atlas_2", i.sprite.texture.name, i.name + ": map box and speedometer are one draw call");
+            Assert.AreEqual("hud_atlas_0", _hud.speedShade.sprite.texture.name, "PROMPT_78: the dome lies under the indicator buttons, on their page");
             Assert.IsTrue(Drawn(true).OfType<Image>().Any(i => i.sprite != null && i.sprite.texture.name == "hud_atlas_0"));
         }
 
         [Test] public void AtlasCopies_HaveTheSizeBorderAndPivotOfTheirSources()
         {
             var art = GameplayHudArt.Load(); var lib = IconLibrary.Load(); Assert.IsNotEmpty(art.atlas);
-            foreach (var s in new[] { art.pad, art.padBig, art.padShadow, art.pillDark, art.mapFrame, art.mapPlate, art.turnRight, art.mapCar, art.compassNeedle, art.speedDigits, art.speedBlock, art.speedShade, art.HornSprite, lib.Sprite(IconId.Pause), lib.Sprite(IconId.MoodAngry), art.mapPinPickup, lib.Sprite(IconId.SteerLeft) })
+            foreach (var s in new[] { art.pad, art.padBig, art.padShadow, art.pillDark, art.mapFrame, art.mapPlate, art.turnRight, art.mapCar, art.compassNeedle, art.speedDigits, art.speedBlock, art.speedShade, art.HornSprite, art.roundButton, lib.Sprite(IconId.MoodAngry), art.mapPinPickup, lib.Sprite(IconId.SteerLeft) })
             {
                 var p = art.Packed(s); Assert.AreNotSame(s, p, s.name);
                 Assert.AreEqual(s.rect.size, p.rect.size, s.name); Assert.AreEqual(s.border, p.border, s.name);

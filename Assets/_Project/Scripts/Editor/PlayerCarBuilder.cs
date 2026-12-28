@@ -296,6 +296,7 @@ namespace RealDrive.EditorTools
                 info.drawCalls = draws; info.triangles = tm.triangles + 4;
                 string flags = (info.triangles > MaxTriangles ? " OVER the 40k triangle budget" : "") + (draws > MaxDrawCalls ? " OVER the 25 draw budget" : "");
                 // Paint tint is applied by PlayerCarInfo at runtime; the traffic model's own data component is not needed here.
+                OriginalCarParts.Apply(root, spec.id);   // PROMPT_80: the model's own lamps, interior and wheel
 
                 var saved = PrefabUtility.SaveAsPrefabAsset(root, outPath);
                 prefabOut = saved.GetComponent<VehicleController>();

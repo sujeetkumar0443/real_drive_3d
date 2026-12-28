@@ -84,7 +84,7 @@ namespace RealDrive.Tests
             s.cards[1].selectArea.onClick.Invoke();
             Assert.AreEqual(Gender.Female, s.Selected); Assert.IsTrue(s.continueButton.Interactable);
             Assert.IsTrue(s.cards[1].badge.gameObject.activeSelf); Assert.IsFalse(s.cards[0].badge.gameObject.activeSelf);
-            Assert.AreSame(Theme().cardFrameSelected, s.cards[1].card.frame.sprite); Assert.AreSame(Theme().cardFrame, s.cards[0].card.frame.sprite);
+            Assert.AreSame(SlantArt.Need().portraitBoxOn, s.cards[1].card.frame.sprite); Assert.AreSame(SlantArt.Need().portraitBox, s.cards[0].card.frame.sprite);
             s.cards[0].selectArea.onClick.Invoke(); Assert.AreEqual(Gender.Male, s.Selected);
 
             s.continueButton.Click();

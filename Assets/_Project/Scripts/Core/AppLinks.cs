@@ -50,20 +50,22 @@ namespace RealDrive.Core
 
         public static bool OpenPrivacy() => Open(PrivacyUrl);
 
-        /// <summary>RATE US: <c>market://details?id=</c> on Android, the play.google.com page elsewhere. False (nothing opened) in the Editor.</summary>
+        /// <summary>A second tap within this many seconds after the store was opened opens nothing: the phone needs a moment to bring the store to the front.</summary>
+        public const double RateTapGuard = 1.5;
+        static double _rateOpened = double.NegativeInfinity;
+        /// <summary>Tests put a fake clock here (seconds). Null = the real one, which also runs while the game is paused.</summary>
+        public static Func<double> ClockOverride;
+
+        /// <summary>RATE US: the page of this app in the Play Store app; when no app takes that address, the same page on play.google.com in the browser. False (nothing opened, never an exception) when both fail and always in the Editor.</summary>
         public static bool OpenRate()
         {
-            string id = Application.identifier;
-            if (string.IsNullOrEmpty(id) || Application.isEditor) return false;
-#if UNITY_ANDROID
-            LastOpened = RateMarketUrl(id);   // opens the Play Store app; the web link is for devices without it
-#else
-            LastOpened = RateWebUrl(id);
-#endif
-            Application.OpenURL(LastOpened);
-            return true;
+            string id = Application.identifier; if (string.IsNullOrEmpty(id)) return false;
+            double now = ClockOverride != null ? ClockOverride() : Time.realtimeSinceStartupAsDouble;
+            if (now - _rateOpened < RateTapGuard) return true;
+            if (!Open(RateMarketUrl(id)) && !Open(RateWebUrl(id))) return false;
+            _rateOpened = now; return true;
         }
 
-        public static void ResetForTests() { PrivacyOverride = null; BrowserOverride = null; LastOpened = null; }
+        public static void ResetForTests() { ClockOverride = null; _rateOpened = double.NegativeInfinity; PrivacyOverride = null; BrowserOverride = null; LastOpened = null; }
     }
 }

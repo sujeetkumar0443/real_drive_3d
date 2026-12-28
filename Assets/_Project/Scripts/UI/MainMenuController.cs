@@ -37,7 +37,7 @@ namespace RealDrive.UI
         {
             var canvas = UiFactory.CreateCanvas("MenuCanvas", 0, transform);
             _mainCanvas = canvas.gameObject;
-            var title = UiFactory.CreateText("Title", canvas.transform, "REAL DRIVE 3D", 96, TextAnchor.MiddleCenter, new Vector2(0, 330), new Vector2(1400, 140));
+            var title = UiFactory.CreateText("Title", canvas.transform, "OPEN CITY TAXI", 96, TextAnchor.MiddleCenter, new Vector2(0, 330), new Vector2(1400, 140));
             Center(title.rectTransform);
             var note = UiFactory.CreateText("Note", canvas.transform, "PLACEHOLDER MENU", 28, TextAnchor.MiddleCenter, new Vector2(0, 250), new Vector2(800, 50));
             Center(note.rectTransform);

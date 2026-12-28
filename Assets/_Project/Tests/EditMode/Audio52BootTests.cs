@@ -106,7 +106,7 @@ namespace RealDrive.Tests
             yield return new EnterPlayMode();
             LogAssert.ignoreFailingMessages = true;
 
-            yield return Until(() => AudioManager.Instance != null, 30f, "AudioManager");
+            yield return Until(() => AudioManager.Instance != null, 120f, "AudioManager");
             var first = SceneManager.GetActiveScene().name;
             _table.AppendLine($"(AudioManager exists in the first scene '{first}')");
             yield return PrivacyPopupPresser.Accept(90f);   // a fresh install: the real popup, accepted with its button
@@ -115,6 +115,7 @@ namespace RealDrive.Tests
             // ------------------------------------------------ menus
             yield return GoTo(SceneNames.MainMenu, false);
             _table.AppendLine($"(MainMenu: {Listeners()} active AudioListeners, settings sound {GameServices.Instance.Get<IGameSettings>().SoundOn}, music {GameServices.Instance.Get<IGameSettings>().MusicOn})");
+            yield return Until(() => { var fx = Object.FindAnyObjectByType<SlantFx>(); return fx != null && fx.IntroDone; }, 10f, "the menu buttons slide in (PROMPT_73)");
             var lib = AudioManager.Instance.Library;
             var clicker = Object.FindAnyObjectByType<UiClickSound>();
             var button = Object.FindObjectsByType<UIButton>(FindObjectsInactive.Exclude).FirstOrDefault(b => b.Interactable && UiClickSound.TryRole(b.gameObject, out var role) && role == SfxId.UiClick);

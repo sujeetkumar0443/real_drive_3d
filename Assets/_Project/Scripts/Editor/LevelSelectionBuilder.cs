@@ -170,7 +170,15 @@ namespace RealDrive.EditorTools
             art.panelInfo = ImportArt("panel_info", ArtDir, new Vector4(150f, 150f, 150f, 150f));
             EditorUtility.SetDirty(art); AssetDatabase.SaveAssets(); AssetDatabase.Refresh();
             log.AppendLine("level art: badge_blue, badge_gold, badge_grey, select_ring (UiKitPaint)");
+            BuildScreen(theme, log);
+            UiKitBuilder.SetBuildScenes();
+            File.WriteAllText("Logs/ui_level_build.txt", log.ToString());
+            Debug.Log("[RealDrive] Level selection screen built.\n" + log);
+        }
 
+        /// <summary>Prefab and scene only; the painted art stays as it is.</summary>
+        internal static void BuildScreen(UITheme theme, System.Text.StringBuilder log)
+        {
             var host = new GameObject("PrefabHost", typeof(RectTransform)); host.AddComponent<Canvas>(); host.AddComponent<CanvasScaler>();
             var screen = LevelSelectionScreen.Build(theme, host.transform);
             string prefabPath = $"{PrefabDir}/LevelSelectionScreen.prefab";
@@ -183,10 +191,7 @@ namespace RealDrive.EditorTools
             new GameObject("UIScreenManager").AddComponent<UIScreenManager>();
             var cam = new GameObject("Camera", typeof(Camera)); cam.GetComponent<Camera>().clearFlags = CameraClearFlags.SolidColor; cam.GetComponent<Camera>().backgroundColor = Color.black;
             EditorSceneManager.SaveScene(scene, $"{SceneDir}/{SceneNames.LevelSelection}.unity");
-            UiKitBuilder.SetBuildScenes();
             log.AppendLine("level selection screen: prefab " + prefabPath + " and scene LevelSelection (build settings: ... ModeSelection, LevelSelection, World_Test)");
-            File.WriteAllText("Logs/ui_level_build.txt", log.ToString());
-            Debug.Log("[RealDrive] Level selection screen built.\n" + log);
         }
     }
 }

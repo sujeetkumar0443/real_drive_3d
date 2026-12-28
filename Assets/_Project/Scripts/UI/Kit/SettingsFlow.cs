@@ -13,10 +13,12 @@ namespace RealDrive.UI
     {
         public const string PrefabResource = "SettingsPanel";
         public const int OverlaySortingOrder = 70;   // above the Pause overlay (60)
-        public const string LinkNotSet = "LINK NOT SET YET", PageNotOpened = "PAGE COULD NOT BE OPENED";
+        public const string LinkNotSet = "LINK NOT SET YET", PageNotOpened = "PAGE COULD NOT BE OPENED", StoreNotOpened = "PLAY STORE COULD NOT BE OPENED";
 
         /// <summary>PRIVACY (Main Menu) and PRIVACY POLICY (Settings): the owner's page in the browser, or a short toast when it cannot be opened.</summary>
         public static void OpenPrivacy(ToastView toast) { if (!AppLinks.OpenPrivacy()) toast.Show(string.IsNullOrEmpty(AppLinks.PrivacyUrl) ? LinkNotSet : PageNotOpened); }
+        /// <summary>RATE US (Main Menu and Settings, also from Pause): the store page, or a short toast when it cannot be opened.</summary>
+        public static void OpenRate(ToastView toast) { if (!AppLinks.OpenRate()) toast.Show(StoreNotOpened); }
 
         /// <summary>Creates the panel for the overlay (replaced by tests). Default: the prefab in Resources.</summary>
         public static Func<Transform, SettingsScreen> Factory = DefaultFactory;

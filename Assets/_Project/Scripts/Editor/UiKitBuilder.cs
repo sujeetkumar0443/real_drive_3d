@@ -69,7 +69,7 @@ namespace RealDrive.EditorTools
         }
 
         [MenuItem("Real Drive/UI/Build Loading Screen")]
-        static void BuildLoadingOnly()
+        internal static void BuildLoadingOnly()
         {
             var theme = AssetDatabase.LoadAssetAtPath<UITheme>(ThemePath);
             if (theme == null || theme.backgroundGradient == null) throw new Exception("Run Real Drive > UI > Build UI Kit first (the theme needs the background gradient).");
@@ -294,6 +294,7 @@ namespace RealDrive.EditorTools
             theme.shimmerEnabled = true; theme.textOutline = UiKitPaint.Navy; theme.buttonTextSize = 38; theme.glow = sprites["glow"]; theme.lightStreak = sprites["light_streak"]; theme.backgroundGradient = sprites["bg_gradient"];
             theme.icons = new Sprite[Enum.GetNames(typeof(UiIcon)).Length - 1];
             foreach (UiIcon i in Enum.GetValues(typeof(UiIcon))) if (i != UiIcon.None) theme.icons[(int)i] = sprites["icon_" + i.ToString().ToLowerInvariant()];
+            theme.logo = BrandBuilder.ImportLogo();
             EditorUtility.SetDirty(theme);
 
             string atlasPath = "Assets/_Project/Art/UI/UIKit.spriteatlas";
@@ -460,13 +461,17 @@ namespace RealDrive.EditorTools
         }
 
         /// <summary>MainMenuScreen prefab (kit pieces only) and the MainMenu scene (canvas, screen, screen manager, camera). Replaces the old placeholder menu scene.</summary>
-        static void BuildMainMenuScreen(UITheme theme, System.Text.StringBuilder log)
+        internal static void BuildMainMenuScreen(UITheme theme, System.Text.StringBuilder log, bool rebuildCoins = true)
         {
             var host = new GameObject("PrefabHost", typeof(RectTransform)); host.AddComponent<Canvas>(); host.AddComponent<CanvasScaler>();
             var screen = MainMenuScreen.Build(theme, host.transform);
             var daily = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabDir}/DailyRewardScreen.prefab"); if (daily == null) throw new Exception("Run Real Drive > UI > Build Daily Reward Screen first."); screen.dailyPopupPrefab = daily.GetComponent<DailyRewardScreen>();
+            if (!rebuildCoins) screen.getCoinsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabDir}/GetCoinsScreen.prefab").GetComponent<GetCoinsScreen>();
+            else
+            {
             var coinsHost = new GameObject("CoinsHost", typeof(RectTransform)); coinsHost.AddComponent<Canvas>(); coinsHost.AddComponent<CanvasScaler>();
             screen.getCoinsPrefab = PrefabUtility.SaveAsPrefabAsset(GetCoinsScreen.Build(theme, coinsHost.transform).gameObject, $"{PrefabDir}/GetCoinsScreen.prefab").GetComponent<GetCoinsScreen>(); UnityEngine.Object.DestroyImmediate(coinsHost);
+            }
             string prefabPath = $"{PrefabDir}/MainMenuScreen.prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(screen.gameObject, prefabPath);
             UnityEngine.Object.DestroyImmediate(host);

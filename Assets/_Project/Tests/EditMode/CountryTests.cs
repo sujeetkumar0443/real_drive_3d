@@ -134,8 +134,8 @@ namespace RealDrive.Tests
             Assert.AreEqual(50, s.tiles.Length); Assert.IsNotNull(s.scroll); Assert.IsNotNull(s.viewport.GetComponent<RectMask2D>()); Assert.IsNotNull(s.scrollbar); Assert.AreSame(s.scrollbar, s.scroll.verticalScrollbar);
             Assert.IsFalse(s.scroll.horizontal); Assert.IsTrue(s.scroll.vertical);
             var x = new HashSet<float>(); for (int i = 0; i < 50; i++) { var p = ((RectTransform)s.tiles[i].transform).anchoredPosition; if (i < 4) x.Add(p.x); Assert.AreEqual(CountryScreen.CellPosition(i), p); }
-            Assert.AreEqual(4, x.Count, "4 columns"); Assert.AreEqual(194f, CountryScreen.ColumnPitch, "tile 150 + gap 44");
-            Assert.AreEqual(new Vector2(870, 860), s.panel.sizeDelta);
+            Assert.AreEqual(4, x.Count, "4 columns"); Assert.AreEqual(206f, CountryScreen.ColumnPitch, "flag 184 + gap 22");
+            Assert.AreEqual(new Vector2(870, 930), s.panel.sizeDelta);
             Assert.AreEqual(CountryData.All[0].code, s.tiles[0].code); Assert.AreEqual(CountryData.All[49].code, s.tiles[49].code, "tiles follow the sorted list");
             Assert.IsNull(s.GetComponentInChildren<LayoutGroup>(), "no layout rebuilds");
         }
@@ -212,7 +212,7 @@ namespace RealDrive.Tests
                 Assert.IsFalse(left.Overlaps(panel), "ad vs panel at " + w + "x" + h);
                 var screenRect = new Rect(-w / 2f, -h / 2f, w, h);
                 foreach (var r in new[] { left, panel }) Assert.IsTrue(screenRect.Contains(r.min) && screenRect.Contains(r.max), "inside the screen at " + w + "x" + h);
-                if (w == 1920f) { Assert.AreEqual(1f, s.fit.Scale); Assert.AreEqual(900f, left.width, 0.01f); Assert.AreEqual(750f, left.height, 0.01f); Assert.AreEqual(1010f - 960f, panel.xMin, 0.01f, "panel x1010"); Assert.AreEqual(540f - 140f, panel.yMax, 0.01f, "panel y140"); }
+                if (w == 1920f) { Assert.AreEqual(1f, s.fit.Scale); Assert.AreEqual(900f, left.width, 0.01f); Assert.AreEqual(750f, left.height, 0.01f); Assert.AreEqual(1010f - 960f, panel.xMin, 0.01f, "panel x1010"); Assert.AreEqual(540f - 75f, panel.yMax, 0.01f, "panel y75"); }
                 else Assert.Less(s.fit.Scale, 1f);
             }
         }

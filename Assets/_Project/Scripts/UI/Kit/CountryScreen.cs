@@ -16,8 +16,8 @@ namespace RealDrive.UI
     public sealed class CountryScreen : UIScreen
     {
         public const int Columns = 4;
-        public const float RowPitch = 224f, GridTop = 28f, GridLeft = 24f, ColumnPitch = CountryTileView.TileSize + 44f;
-        public static readonly Vector2 PanelSize = new Vector2(870f, 860f), ViewportSize = new Vector2(786f, 490f);
+        public const float RowPitch = 250f, GridTop = 16f, GridLeft = 22f, ColumnPitch = CountryTileView.TileSize + 22f;
+        public static readonly Vector2 PanelSize = new Vector2(870f, 930f), ViewportSize = new Vector2(826f, 510f);
 
         public RectTransform panel, viewport, content;
         public ScrollRect scroll;
@@ -50,41 +50,40 @@ namespace RealDrive.UI
 
         public static CountryScreen Build(UITheme t, Transform parent)
         {
-            var art = CountryArt.Load();
-            if (art == null || art.panel == null) throw new InvalidOperationException("CountryArt missing: run Real Drive > UI > Build Country Screen first.");
+            var art = SlantArt.Need();
             var root = UiFactory.CreateRect("CountryScreen", parent); UiFactory.Stretch(root);
             root.gameObject.AddComponent<CanvasGroup>();
             var screen = root.gameObject.AddComponent<CountryScreen>();
+            var fx = root.gameObject.AddComponent<SlantFx>();
 
-            screen.BindBackground(UIBackground.Build(root, BackgroundId.SharedRoad, t.backgroundGradient));
+            var back = UIBackground.Build(root, BackgroundId.SharedRoad, t.backgroundGradient); screen.BindBackground(back);
+            back.gameObject.AddComponent<SlantZoom>().background = back;
+            SlantDialog.Dim(root, SlantDialog.Shade);
             var safe = UiFactory.CreateRect("SafeArea", root); UiFactory.Stretch(safe); safe.gameObject.AddComponent<SafeAreaFitter>();
             var layout = UiFactory.CreateRect("Layout", safe); UiFactory.Stretch(layout); screen.fit = layout.gameObject.AddComponent<DesignFit>();
 
-            // ---- square ad (reference position x40 y185)
+            // ---- square ad (it never moves)
             screen.adSlot = AdSlot.Build(t, layout, AdSlotType.MediumRectangle, AdPlacement.MrecCountry);
             UiFactory.Place(screen.adSlot.Rect, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -185f), AdSlot.MediumRectangleSize);
+            SlantResult.FrameAd(art, screen.adSlot);
 
-            // ---- right panel (x1010 y140 w870 h860)
-            var pr = UiFactory.CreateImage("Panel", layout, Color.white); pr.sprite = art.panel; pr.type = Image.Type.Sliced; pr.raycastTarget = true;
-            screen.panel = pr.rectTransform;
-            UiFactory.Place(screen.panel, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -140f), PanelSize);
+            // ---- right panel (x1010 y75 w870 h930)
+            var box = SlantDialog.Box(art, "Panel", layout, Vector2.zero, PanelSize); box.raycastTarget = true;
+            screen.panel = box.rectTransform;
+            UiFactory.Place(screen.panel, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -75f), PanelSize);
             screen.fit.targets = new[] { screen.adSlot.Rect, screen.panel };
+            var inner = SlantPage.Layer("Inner", screen.panel);   // slides in; the panel itself keeps its place for the fit
+            box.enabled = false; var face = SlantKit.Pic("Face", inner, art.dialogBox); face.type = Image.Type.Sliced; face.raycastTarget = true; UiFactory.Stretch(face.rectTransform);
 
             var top = new Vector2(0.5f, 1f);
-            screen.titleText = KitFactory.Text(t, "Title", screen.panel, "COUNTRY SELECTION", 66, TextAlignmentOptions.Center, true);
-            screen.titleText.enableVertexGradient = true;   // metallic: white-cyan top to blue bottom
-            screen.titleText.colorGradient = new VertexGradient(new Color(1f, 1f, 1f), new Color(1f, 1f, 1f), new Color(0.35f, 0.72f, 1f), new Color(0.35f, 0.72f, 1f));
-            screen.titleText.outlineWidth = 0.28f; screen.titleText.enableAutoSizing = true; screen.titleText.fontSizeMax = 66; screen.titleText.fontSizeMin = 40;
-            UiFactory.Place(screen.titleText.rectTransform, top, top, new Vector2(0f, -22f), new Vector2(790f, 86f));
-            screen.subtitleText = KitFactory.Text(t, "Subtitle", screen.panel, "CHOOSE YOUR COUNTRY AND START THE DRIVE!", t.smallSize + 2, TextAlignmentOptions.Center, true, new Color(0.72f, 0.88f, 1f));
-            UiFactory.Place(screen.subtitleText.rectTransform, top, top, new Vector2(0f, -102f), new Vector2(790f, 42f));
-            screen.subtitleText.enableAutoSizing = true; screen.subtitleText.fontSizeMax = t.smallSize + 2; screen.subtitleText.fontSizeMin = t.smallSize - 6;
-            var line = UiFactory.CreateImage("Divider", screen.panel, new Color(t.cyan.r, t.cyan.g, t.cyan.b, 0.9f)); line.raycastTarget = false;
-            UiFactory.Place(line.rectTransform, top, top, new Vector2(0f, -150f), new Vector2(620f, 3f));
+            screen.titleText = SlantKit.MetalTitle(art, "Title", inner, "SELECT COUNTRY", 58f, 0.8f); screen.titleText.alignment = TextAlignmentOptions.Center;
+            UiFactory.Place(screen.titleText.rectTransform, top, top, new Vector2(0f, -24f), new Vector2(820f, 84f));
+            screen.subtitleText = SlantKit.Text(art, "Subtitle", inner, "CHOOSE YOUR COUNTRY AND START THE DRIVE", SlantWeight.Bold, 20f, SlantKit.Gold, TextAlignmentOptions.Center, 4f);
+            UiFactory.Place(screen.subtitleText.rectTransform, top, top, new Vector2(0f, -116f), new Vector2(820f, 36f));
 
             // ---- scrolling grid: ScrollRect + RectMask2D viewport + vertical scrollbar
-            var vp = UiFactory.CreateRect("Viewport", screen.panel); screen.viewport = vp;
-            UiFactory.Place(vp, top, new Vector2(0f, 1f), new Vector2(14f - PanelSize.x * 0.5f, -176f), ViewportSize);
+            var vp = UiFactory.CreateRect("Viewport", inner); screen.viewport = vp;
+            UiFactory.Place(vp, top, new Vector2(0f, 1f), new Vector2(10f - PanelSize.x * 0.5f, -170f), ViewportSize);
             vp.gameObject.AddComponent<RectMask2D>();
             var hit = UiFactory.CreateImage("ScrollHit", vp, new Color(0f, 0f, 0f, 0f)); UiFactory.Stretch(hit.rectTransform);   // lets a drag that starts between tiles scroll
             int n = CountryData.Count, rows = (n + Columns - 1) / Columns;
@@ -93,7 +92,7 @@ namespace RealDrive.UI
             screen.tiles = new CountryTileView[n];
             for (int i = 0; i < n; i++)
             {
-                var tv = CountryTileView.Build(t, art, ct, CountryData.All[i]);
+                var tv = CountryTileView.Build(art, ct, CountryData.All[i]);
                 ((RectTransform)tv.transform).anchoredPosition = CellPosition(i);
                 screen.tiles[i] = tv;
             }
@@ -101,32 +100,28 @@ namespace RealDrive.UI
             sr.content = ct; sr.viewport = vp; sr.horizontal = false; sr.vertical = true; sr.movementType = ScrollRect.MovementType.Clamped; sr.inertia = true; sr.decelerationRate = 0.135f; sr.scrollSensitivity = 40f;
             screen.scroll = sr;
 
-            var sb = UiFactory.CreateImage("Scrollbar", screen.panel, Color.white); sb.sprite = art.scrollTrack; sb.type = Image.Type.Sliced; sb.raycastTarget = true;
-            UiFactory.Place(sb.rectTransform, top, new Vector2(0.5f, 1f), new Vector2(808f + 7f - PanelSize.x * 0.5f, -176f), new Vector2(14f, ViewportSize.y));
-            var area = UiFactory.CreateRect("SlidingArea", sb.rectTransform); UiFactory.Stretch(area); area.offsetMin = new Vector2(0f, 3f); area.offsetMax = new Vector2(0f, -3f);
-            var handle = UiFactory.CreateImage("Handle", area, Color.white); handle.sprite = art.scrollHandle; handle.type = Image.Type.Sliced; handle.raycastTarget = true;
+            var sb = UiFactory.CreateImage("Scrollbar", inner, SlantKit.Hex(0x1a2130)); sb.raycastTarget = true; sb.raycastPadding = new Vector4(-12f, 0f, -12f, 0f);
+            UiFactory.Place(sb.rectTransform, top, new Vector2(0.5f, 1f), new Vector2(PanelSize.x * 0.5f - 20f, -170f), new Vector2(8f, ViewportSize.y));
+            var area = UiFactory.CreateRect("SlidingArea", sb.rectTransform); UiFactory.Stretch(area);
+            var handle = UiFactory.CreateImage("Handle", area, SlantKit.Gold); handle.raycastTarget = true;
             handle.rectTransform.anchorMin = Vector2.zero; handle.rectTransform.anchorMax = Vector2.one; handle.rectTransform.offsetMin = handle.rectTransform.offsetMax = Vector2.zero;
             var bar = sb.gameObject.AddComponent<Scrollbar>(); bar.handleRect = handle.rectTransform; bar.targetGraphic = handle; bar.direction = Scrollbar.Direction.BottomToTop; bar.transition = Selectable.Transition.None;
             bar.SetValueWithoutNotify(1f);   // BottomToTop: 1 = scrolled to the top (the default 0 would jump the grid to the bottom)
             sr.verticalScrollbar = bar; sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent; sr.verticalScrollbarSpacing = 0f;
             screen.scrollbar = bar;
 
-            // ---- selected text and ACCEPT
-            screen.selectedText = KitFactory.Text(t, "Selected", screen.panel, "", t.bodySize - 4, TextAlignmentOptions.Center, true);
+            // ---- selected text, ACCEPT and SKIP
+            screen.selectedText = SlantKit.Text(art, "Selected", inner, "", SlantWeight.Bold, 24f, SlantDialog.Pale, TextAlignmentOptions.Center, 3f);
             screen.selectedText.richText = true;
-            UiFactory.Place(screen.selectedText.rectTransform, top, top, new Vector2(0f, -690f), new Vector2(700f, 52f));
-            screen.acceptButton = KitFactory.Button(t, "Accept", screen.panel, "ACCEPT", ButtonVariant.Green, new Vector2(460f, 100f), UiIcon.Check);
-            UiFactory.Place((RectTransform)screen.acceptButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-126f, 30f), new Vector2(460f, 100f));
-            screen.skipButton = KitFactory.Button(t, "Skip", screen.panel, "SKIP", ButtonVariant.Blue, new Vector2(220f, 84f), UiIcon.None, null, false);
-            UiFactory.Place((RectTransform)screen.skipButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(244f, 38f), new Vector2(220f, 84f));
-            var dark = new Color(0.02f, 0.10f, 0.07f);   // approved picture: dark label and tick on the green button
-            screen.acceptButton.label.color = dark; screen.acceptButton.label.outlineWidth = 0f; screen.acceptButton.label.fontSize = 56; screen.acceptButton.label.fontSizeMax = 56; screen.acceptButton.label.fontStyle = FontStyles.Bold | FontStyles.Italic;
-            if (screen.acceptButton.icon != null) screen.acceptButton.icon.color = dark;
+            UiFactory.Place(screen.selectedText.rectTransform, top, top, new Vector2(0f, -710f), new Vector2(760f, 44f));
+            screen.acceptButton = SlantDialog.Button(art, "Accept", inner, "ACCEPT", SlantDialog.Look.Gold, 34f, 624f, 420f, 80f, 42f, art.iconCheck);
+            screen.skipButton = SlantDialog.Button(art, "Skip", inner, "SKIP", SlantDialog.Look.Dark, 478f, 624f, 184f, 80f, 36f);
+            SlantDialog.Shine(t, art, screen.acceptButton);
+            SlantResult.Enter(fx, inner, 0.15f, 240f, 0f);
 
             // ---- quit popup (full screen dim, above everything)
             screen.quitPopup = KitFactory.CreatePopup(t, root); screen.adSlot.blockers = new[] { screen.quitPopup.gameObject };
-            var yes = screen.quitPopup.yes;   // ACCEPT is the only shimmer on this screen
-            if (yes.shimmer != null) { DestroyImmediate(yes.shimmer.streak.gameObject); var m = yes.GetComponent<Mask>(); DestroyImmediate(yes.shimmer); if (m != null) DestroyImmediate(m); yes.shimmer = null; }
+            SlantKit.Finish(fx, 0.3f);
             screen.Refresh();
             return screen;
         }
@@ -183,7 +178,7 @@ namespace RealDrive.UI
             foreach (var tv in tiles) { bool on = tv.code == _selected; if (tv.Selected != on) tv.SetSelected(on); }
             if (selectedText != null)
             {
-                string hex = ColorUtility.ToHtmlStringRGB(new Color(1f, 0.85f, 0.2f));
+                string hex = ColorUtility.ToHtmlStringRGB(SlantKit.Gold);
                 selectedText.text = _selected != null ? "SELECTED: <color=#" + hex + ">" + CountryData.NameOf(_selected) + "</color>" : "SELECT YOUR COUNTRY";
             }
         }

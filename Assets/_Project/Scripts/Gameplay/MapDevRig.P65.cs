@@ -30,6 +30,9 @@ namespace RealDrive.Gameplay
 
         static MockAdProvider Mock => MockAdProvider.Current;
 
+        /// <summary>PROMPT_71: the runs without the ad table: a full-screen test ad is closed after a second, like a player does with its X.</summary>
+        IEnumerator CloseAds71() { while (true) { yield return new WaitForSecondsRealtime(1f); if (Mock != null && Mock.FullOpen) { Put("test ad closed"); Mock.PressClose(); } } }
+
         /// <summary>After a button: closes a full-screen ad when one opened, checks what stood still behind it, and that the wanted scene was loaded exactly once.</summary>
         IEnumerator Go65(string step, AdDecision? expected, Action press, string scene, float seconds = 60f)
         {

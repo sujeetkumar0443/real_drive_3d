@@ -10,21 +10,18 @@ using UnityEngine.UI;
 namespace RealDrive.UI
 {
     /// <summary>
-    /// Flow step 14: CAR SELECTION. Top bar (BACK, driver, title, coins, "+"), SPECIFICATION panel, BUY / SELECT, one card per car and one medium ad space.
-    /// The centre is the 3D car of <see cref="GarageCarViewer"/>, turned through the <see cref="CarDragArea"/> behind everything. The background picture sits on its own camera canvas behind the car.
-    /// Purchases and the selection are saved at once through <see cref="CarService"/>. Only the specification bars animate here (0.25 s after a change).
+    /// Flow step 14: CAR SELECTION (layout_11, PROMPT_77). BACK, driver, title, coins and "+", the car name, SPECIFICATION, BUY / SELECT and one card per car.
+    /// The centre is the 3D showroom with the car of <see cref="GarageCarViewer"/>, turned through the <see cref="CarDragArea"/> behind everything.
+    /// Purchases and the selection are saved at once through <see cref="CarService"/>. The screen slides in (<see cref="SlantFx"/>); the specification bars run to a new value in 0.25 s.
     /// </summary>
     public sealed class GarageScreen : UIScreen
     {
-        // ---- reference layout (1920x1080, top-left origin)
-        public const float BarHeight = 104f, CardPitch = 302f, BarSeconds = 0.25f;
-        public static readonly Vector2 BackPosition = new Vector2(30f, 14f), BackSize = new Vector2(130f, 76f);
-        public static readonly Vector2 CoinsPosition = new Vector2(1500f, 16f), CoinsSize = new Vector2(280f, 70f);
-        public static readonly Vector2 PlusPosition = new Vector2(1790f, 16f), PlusSize = new Vector2(90f, 70f);
-        public static readonly Vector2 SpecPosition = new Vector2(36f, 170f), SpecSize = new Vector2(330f, 330f);
-        public static readonly Vector2 BuyPosition = new Vector2(1380f, 540f), SelectPosition = new Vector2(1380f, 672f), ActionSize = new Vector2(480f, 110f);
-        public static readonly Vector2 CardSize = new Vector2(286f, 140f);
-        public const float StripY = 885f, StripHeight = 170f, StripWidth = 1836f, StripPadding = 14f;
+        // ---- layout_11 (1536x864 pixels, x 1.25)
+        public const float CardPitch = 247f * 1.25f, BarSeconds = 0.25f;
+        public static readonly Vector2 CardSize = new Vector2(240f, 128f) * 1.25f;
+        public const float StripWidth = 1486f * 1.25f, StripHeight = 140f * 1.25f, StripBottom = 16f * 1.25f, StripPadding = 2f;
+        /// <summary>Layout pixels from the right edge at which the SPECIFICATION panel and the button begin, with a little air.</summary>
+        public const float RightColumn = 340f;
 
         public const string ComingSoon = "COMING SOON", NotEnough = "NOT ENOUGH COINS", Unlocked = "CAR UNLOCKED", SelectText = "SELECT", SelectedText = "SELECTED";
         public static readonly string[] StatLabels = { "SPEED", "POWER", "HANDLING", "ACCELERATION" };
@@ -32,7 +29,7 @@ namespace RealDrive.UI
         public CarDragArea dragArea;
         public UIButton backButton, plusButton, buyButton, selectButton;
         public Image portrait;
-        public TextMeshProUGUI titleText, nameText, levelText, coinsText, priceText, selectLabel;
+        public TextMeshProUGUI titleText, nameText, levelText, coinsText, priceText, selectLabel, carText;
         public Image[] bars = new Image[4];
         public ToastView toast;
         public DesignFit fit;
@@ -42,15 +39,13 @@ namespace RealDrive.UI
         public GarageCarViewer viewer;
 
         [SerializeField] UITheme _theme;
-        [SerializeField] GarageArt _art;
         CarService _cars; ProfileService _profiles; ISceneLoader _loader;
         readonly float[] _from = new float[4], _to = new float[4];
         float _barTime = BarSeconds;
         string _preview = "";
         bool _bound, _wired;
 
-        static readonly Vector2 TL = new Vector2(0f, 1f), TR = new Vector2(1f, 1f), BL = new Vector2(0f, 0f), TC = new Vector2(0.5f, 1f), BC = new Vector2(0.5f, 0f), MID = new Vector2(0.5f, 0.5f), LM = new Vector2(0f, 0.5f);
-        static readonly Color Navy = new Color(0.02f, 0.05f, 0.16f), Brown = new Color(0.2f, 0.08f, 0f), Gold = new Color(1f, 0.82f, 0.2f), Ink = new Color(0.16f, 0.09f, 0f), DeepGreen = new Color(0.02f, 0.12f, 0.08f);
+        static readonly Vector2 TL = new Vector2(0f, 1f), TR = new Vector2(1f, 1f), TC = new Vector2(0.5f, 1f), BC = new Vector2(0.5f, 0f), MID = new Vector2(0.5f, 0.5f);
 
         public CarService Cars => _cars;
         public string PreviewId => _preview;
@@ -58,33 +53,7 @@ namespace RealDrive.UI
         public float BarTarget(int i) => _to[i];
 
         // ------------------------------------------------------------------ build helpers
-        static Image Pic(string name, Transform parent, Sprite sprite, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size, bool raycast = false)
-        {
-            var im = UiFactory.CreateImage(name, parent, Color.white); im.sprite = sprite; im.raycastTarget = raycast;
-            UiFactory.Place(im.rectTransform, anchor, pivot, pos, size);
-            return im;
-        }
-
-        /// <summary>Image placed by its top-left corner in the reference layout.</summary>
-        static Image At(string name, Transform parent, Sprite sprite, float x, float y, Vector2 size, bool raycast = false) => Pic(name, parent, sprite, TL, TL, new Vector2(x, -y), size, raycast);
-
-        static TextMeshProUGUI Txt(UITheme t, Transform parent, string name, string text, int size, TextAlignmentOptions align, Color color, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 box, Color? outline = null)
-        {
-            var tmp = KitFactory.Text(t, name, parent, text, size, align, outline.HasValue, color);
-            if (outline.HasValue) tmp.outlineColor = outline.Value;
-            tmp.enableAutoSizing = true; tmp.fontSizeMax = size; tmp.fontSizeMin = size * 0.6f;
-            UiFactory.Place(tmp.rectTransform, anchor, pivot, pos, box);
-            return tmp;
-        }
-
-        static UIButton Btn(string name, Transform parent, Sprite normal, Sprite pressed, float x, float y, Vector2 size)
-        {
-            var img = At(name, parent, normal, x, y, size, true);
-            var b = img.gameObject.AddComponent<UIButton>(); b.SetupSprites(normal, pressed);
-            return b;
-        }
-
-        /// <summary>An invisible top-left anchored block that DesignFit scales around its own corner.</summary>
+        /// <summary>A block hung from a corner or an edge; DesignFit scales it around that point.</summary>
         static RectTransform Group(string name, Transform parent, Vector2 anchor, Vector2 size)
         {
             var r = UiFactory.CreateRect(name, parent); UiFactory.Place(r, anchor, anchor, Vector2.zero, size);
@@ -94,87 +63,88 @@ namespace RealDrive.UI
         // ------------------------------------------------------------------ build
         public static GarageScreen Build(UITheme t, Transform parent, CarCatalog catalog)
         {
-            var art = GarageArt.Load();
-            if (art == null || !art.Complete) throw new System.InvalidOperationException("Garage art missing: run Real Drive > UI > Build Garage Screen first.");
+            var art = SlantArt.Need();
             var root = UiFactory.CreateRect("GarageScreen", parent); UiFactory.Stretch(root);
             root.gameObject.AddComponent<CanvasGroup>();
-            var s = root.gameObject.AddComponent<GarageScreen>(); s._theme = t; s._art = art;
+            var s = root.gameObject.AddComponent<GarageScreen>(); s._theme = t;
+            var fx = root.gameObject.AddComponent<SlantFx>();
 
             // ---- the drag area is the FIRST child: everything else is drawn above it and takes its own taps
             var drag = UiFactory.CreateImage("CarDragArea", root, new Color(0f, 0f, 0f, 0f)); UiFactory.Stretch(drag.rectTransform); drag.raycastTarget = true;
             s.dragArea = drag.gameObject.AddComponent<CarDragArea>();
 
-            // ---- top bar band (full width, also behind the notch)
-            var band = UiFactory.CreateImage("TopBand", root, new Color(0.02f, 0.07f, 0.16f, 0.9f)); band.raycastTarget = true;
-            var br = band.rectTransform; br.anchorMin = TL; br.anchorMax = TR; br.pivot = TC; br.anchoredPosition = Vector2.zero; br.sizeDelta = new Vector2(0f, BarHeight);
-            var edge = UiFactory.CreateImage("Edge", band.transform, new Color(0.3f, 0.82f, 1f, 1f)); edge.raycastTarget = false;
-            var er = edge.rectTransform; er.anchorMin = Vector2.zero; er.anchorMax = new Vector2(1f, 0f); er.pivot = BC; er.anchoredPosition = Vector2.zero; er.sizeDelta = new Vector2(0f, 4f);
-
             var safe = UiFactory.CreateRect("SafeArea", root); UiFactory.Stretch(safe); safe.gameObject.AddComponent<SafeAreaFitter>();
             var layout = UiFactory.CreateRect("Layout", safe); UiFactory.Stretch(layout); s.fit = layout.gameObject.AddComponent<DesignFit>();
+            const float Drop = 100f * SlantKit.U;
 
-            // ---- top left: BACK, portrait, name, level chip
-            var topLeft = Group("TopLeft", layout, TL, new Vector2(590f, BarHeight));
-            s.backButton = Btn("Back", topLeft, art.back, null, BackPosition.x, BackPosition.y, BackSize);
-            Pic("Arrow", s.backButton.transform, t.Icon(UiIcon.Back), MID, MID, new Vector2(-4f, 3f), new Vector2(50f, 50f)).preserveAspect = true;
-            var frame = At("PortraitFrame", topLeft, art.portraitFrame, 184f, 10f, new Vector2(84f, 84f));
-            var clip = UiFactory.CreateRect("PortraitClip", frame.transform); UiFactory.Place(clip, MID, MID, Vector2.zero, new Vector2(76f, 76f)); clip.gameObject.AddComponent<RectMask2D>();
-            s.portrait = Pic("Portrait", clip, null, TC, TC, new Vector2(0f, 2f), new Vector2(76f, 95f)); s.portrait.preserveAspect = true;
-            s.nameText = Txt(t, topLeft, "Name", "DRIVER", 34, TextAlignmentOptions.MidlineLeft, Color.white, TL, TL, new Vector2(292f, -10f), new Vector2(290f, 46f), Navy);
-            var chip = At("LevelChip", topLeft, art.chip, 292f, 58f, new Vector2(250f, 38f));
-            s.levelText = Txt(t, chip.transform, "Text", "LEVEL 1 | GEN: MALE", 20, TextAlignmentOptions.Center, Color.white, MID, MID, new Vector2(0f, 1f), new Vector2(232f, 30f));
+            // ---- top left: BACK, portrait, name, level
+            var topLeft = Group("TopLeft", layout, TL, new Vector2(520f, 110f) * SlantKit.U);
+            s.backButton = SlantKit.BackChip(t, art, topLeft, 28f, 24f, 84f, 66f);
+            var frame = SlantKit.Pic("PortraitFrame", topLeft, null, SlantKit.Gold); SlantKit.Put(frame.rectTransform, 128f, 22f, 66f, 66f);
+            var clip = SlantKit.Pic("PortraitClip", frame.transform, null, SlantKit.Hex(0x111826)); SlantKit.Put(clip.rectTransform, 3f, 3f, 60f, 60f); clip.gameObject.AddComponent<RectMask2D>();
+            s.portrait = SlantKit.Pic("Portrait", clip.transform, null); s.portrait.preserveAspect = true; SlantKit.Put(s.portrait.rectTransform, 0f, 0f, 60f, 75f);
+            s.nameText = SlantKit.Text(art, "Name", topLeft, "DRIVER", SlantWeight.Black, 34f, Color.white); SlantKit.Put(s.nameText.rectTransform, 214f, 20f, 290f, 42f);
+            s.levelText = SlantKit.Text(art, "Level", topLeft, "LEVEL 1 | GEN: MALE", SlantWeight.Bold, 18f, SlantKit.Soft, TextAlignmentOptions.Left, 1f); SlantKit.Put(s.levelText.rectTransform, 214f, 64f, 290f, 24f);
+            fx.Slide(topLeft, 0.1f, 0f, Drop);
 
             // ---- title
-            var top = Group("TopCentre", layout, TC, new Vector2(720f, BarHeight));
-            s.titleText = Txt(t, top, "Title", "CAR SELECTION", 62, TextAlignmentOptions.Center, Color.white, MID, MID, Vector2.zero, new Vector2(720f, 90f), new Color(0.05f, 0.22f, 0.5f));
-            s.titleText.fontStyle = FontStyles.Italic | FontStyles.UpperCase | FontStyles.Bold;
-            s.titleText.enableVertexGradient = true; s.titleText.colorGradient = new VertexGradient(new Color(0.9f, 0.98f, 1f), new Color(0.9f, 0.98f, 1f), new Color(0.35f, 0.7f, 1f), new Color(0.35f, 0.7f, 1f));
+            var top = Group("TopCentre", layout, TC, new Vector2(464f, 110f) * SlantKit.U);
+            s.titleText = SlantKit.MetalTitle(art, "Title", top, "CAR SELECTION", 56f, 1f); s.titleText.alignment = TextAlignmentOptions.Center; SlantKit.Put(s.titleText.rectTransform, 0f, 20f, 464f, 66f);
+            fx.Slide(top, 0.15f, 0f, Drop);
 
-            // ---- top right: coins and "+" (positions relative to a 1920 wide layout)
-            var topRight = Group("TopRight", layout, TR, new Vector2(440f, BarHeight));
-            float rx = 1920f - 440f;
-            var pill = At("CoinsPill", topRight, art.coinPill, CoinsPosition.x - rx, CoinsPosition.y, CoinsSize);
-            Pic("Coin", pill.transform, IconLibrary.Get(IconId.Coin), LM, LM, new Vector2(12f, 0f), new Vector2(56f, 56f)).preserveAspect = true;
-            s.coinsText = Txt(t, pill.transform, "Amount", "0", 40, TextAlignmentOptions.Center, Gold, MID, MID, new Vector2(24f, 1f), new Vector2(190f, 52f), Brown);
-            s.plusButton = Btn("Plus", topRight, art.plus, null, PlusPosition.x - rx, PlusPosition.y, PlusSize);
-            Pic("Glyph", s.plusButton.transform, t.Icon(UiIcon.Plus), MID, MID, new Vector2(0f, 3f), new Vector2(40f, 40f)).preserveAspect = true;
+            // ---- top right: coins and "+"
+            var topRight = Group("TopRight", layout, TR, new Vector2(344f, 110f) * SlantKit.U);
+            var coins = SlantKit.ValueChip(t, art, topRight, "CoinsPill", 118f, 24f, 226f, 66f, art.iconCoin, 36f, 3.35f, out s.coinsText);
+            var plus = SlantKit.Pic("Plus", topRight, art.greenButton); SlantKit.PutCentred(plus.rectTransform, TR, 28f, 24f, 84f, 66f); s.plusButton = SlantKit.MakeButton(plus, SlantKit.Slant);
+            SlantKit.Icon("Glyph", plus.transform, art.iconPlus, 27f, 18f, 30f, 30f).color = Color.white;
+            fx.Slide(topRight, 0.2f, 0f, Drop);
 
-            // ---- SPECIFICATION panel
-            var left = Group("Left", layout, TL, new Vector2(SpecPosition.x + SpecSize.x, SpecPosition.y + SpecSize.y));
-            var spec = At("Specification", left, art.specPanel, SpecPosition.x, SpecPosition.y, SpecSize, true); s.specPanel = spec.rectTransform;
-            var tab = At("Tab", spec.transform, art.specTab, -6f, -24f, new Vector2(272f, 54f));
-            Txt(t, tab.transform, "Text", "SPECIFICATION", 26, TextAlignmentOptions.Center, Color.white, MID, MID, new Vector2(0f, 2f), new Vector2(240f, 40f), Navy);
+            // ---- the car's name, left
+            var nameBlock = Group("CarName", layout, TL, new Vector2(360f, 260f) * SlantKit.U);
+            s.carText = SlantKit.Text(art, "Text", nameBlock, "", SlantWeight.Black, 58f, Color.white); SlantKit.Put(s.carText.rectTransform, 44f, 168f, 310f, 66f);
+            var line = SlantKit.Pic("Underline", nameBlock, null, SlantKit.Gold); SlantKit.Put(line.rectTransform, 44f, 238f, 190f, 5f); line.gameObject.AddComponent<SlantSkew>();
+            fx.Slide(nameBlock, 0.3f, -400f * SlantKit.U, 0f);
+
+            // ---- SPECIFICATION panel (reaches the right edge) and BUY / SELECT under it
+            var right = Group("Right", layout, TR, new Vector2(340f, 664f) * SlantKit.U); s.actionsGroup = right;
+            var specBlock = SlantPage.Layer("SpecBlock", right);
+            var spec = SlantKit.Glass(art, "Specification", specBlock); spec.raycastTarget = true; SlantKit.Put(spec.rectTransform, TR, 16f, 134f, 308f, 404f); s.specPanel = spec.rectTransform;
+            var head = SlantKit.Text(art, "Head", spec.transform, "SPECIFICATION", SlantWeight.Black, 26f, SlantKit.Gold, TextAlignmentOptions.Left, 3f); SlantKit.Put(head.rectTransform, 32f, 14f, 260f, 34f);
             for (int i = 0; i < 4; i++)
             {
-                float y = 56f + i * 66f;
-                Txt(t, spec.transform, "Label" + i, StatLabels[i], 22, TextAlignmentOptions.MidlineLeft, Color.white, TL, TL, new Vector2(24f, -y), new Vector2(282f, 30f), Navy);
-                var track = At("Track" + i, spec.transform, art.barTrack, 24f, y + 34f, new Vector2(282f, 14f)); track.type = Image.Type.Sliced;
-                var fill = UiFactory.CreateImage("Fill", track.transform, Color.white); fill.sprite = art.barFill; fill.type = Image.Type.Sliced; fill.raycastTarget = false;
-                var fr = fill.rectTransform; fr.anchorMin = Vector2.zero; fr.anchorMax = new Vector2(0f, 1f); fr.offsetMin = new Vector2(1f, 2f); fr.offsetMax = new Vector2(-1f, -2f);
+                float y = 62f + i * 84f;
+                var label = SlantKit.Text(art, "Label" + i, spec.transform, StatLabels[i], SlantWeight.Black, 21f, SlantKit.Hex(0xe3e8f2), TextAlignmentOptions.Left, 2f); SlantKit.Put(label.rectTransform, 32f, y, 250f, 28f);
+                var track = SlantKit.Pic("Track" + i, spec.transform, null, new Color(0f, 0f, 0f, 0.65f)); SlantKit.Put(track.rectTransform, 32f, y + 36f, 250f, 14f); track.gameObject.AddComponent<SlantSkew>();
+                var fill = SlantKit.Pic("Fill", track.transform, null, SlantKit.Gold);
+                var fr = fill.rectTransform; fr.anchorMin = Vector2.zero; fr.anchorMax = new Vector2(0f, 1f); fr.offsetMin = fr.offsetMax = Vector2.zero; fill.gameObject.AddComponent<SlantSkew>();
                 s.bars[i] = fill;
+                for (int g = 1; g < 10; g++)   // the dark gaps that cut the bar into ten pieces
+                {
+                    var gap = SlantKit.Pic("Gap" + g, track.transform, null, SlantKit.Hex(0x0d121d)); SlantKit.Put(gap.rectTransform, g * 25f - 4f, 0f, 4f, 14f); gap.gameObject.AddComponent<SlantSkew>();
+                }
             }
+            SlantResult.Enter(fx, specBlock, 0.25f, 340f, 0f);
 
-            // ---- right: ad, BUY, SELECT
-            var right = Group("Right", layout, TR, new Vector2(540f, SelectPosition.y + ActionSize.y)); s.actionsGroup = right;
-            float ax = 1920f - 540f;
-
-            s.buyButton = Btn("Buy", right, art.buy, art.buyPressed, BuyPosition.x - ax, BuyPosition.y, ActionSize);
+            var actionBlock = SlantPage.Layer("ActionBlock", right);
+            UIButton Action(string name)
+            {
+                var im = SlantKit.Pic(name, actionBlock, art.gold); SlantKit.PutCentred(im.rectTransform, TR, 28f, 572f, 312f, 92f); return SlantKit.MakeButton(im, 20f, art.gold);
+            }
+            s.buyButton = Action("Buy");
             s.buyButton.gameObject.AddComponent<UiSound>().role = UiSoundRole.Silent;   // Buy() plays confirm or error
-            Txt(t, s.buyButton.transform, "Label", "BUY", 66, TextAlignmentOptions.Center, Ink, LM, LM, new Vector2(56f, 4f), new Vector2(160f, 84f));
-            Pic("Coin", s.buyButton.transform, IconLibrary.Get(IconId.Coin), LM, LM, new Vector2(232f, 3f), new Vector2(56f, 56f)).preserveAspect = true;
-            s.priceText = Txt(t, s.buyButton.transform, "Price", "0", 40, TextAlignmentOptions.MidlineLeft, Ink, LM, LM, new Vector2(298f, 4f), new Vector2(150f, 56f));
-            Shimmer(t, s.buyButton, art.buy, ActionSize);
+            var buy = SlantKit.Text(art, "Label", s.buyButton.transform, "BUY", SlantWeight.Black, 48f, SlantKit.Ink, TextAlignmentOptions.Right); SlantKit.Put(buy.rectTransform, 24f, 14f, 86f, 64f);
+            SlantKit.Icon("Coin", s.buyButton.transform, art.iconCoin, 126f, 28f, 36f, 36f);
+            s.priceText = SlantKit.Text(art, "Price", s.buyButton.transform, "0", SlantWeight.Black, 40f, SlantKit.Ink); SlantKit.Put(s.priceText.rectTransform, 170f, 16f, 122f, 60f);
+            SlantKit.MainSweep(t, s.buyButton, art.gold, 20f, 120f, 3f, 0.9f, 0.55f, 0.6f);
 
-            s.selectButton = Btn("Select", right, art.select, art.selectPressed, SelectPosition.x - ax, SelectPosition.y, ActionSize);
-            s.selectButton.UseSet(art.select, art.selectPressed, art.selected);
-            s.selectButton.icon = Pic("Check", s.selectButton.transform, t.Icon(UiIcon.Check), LM, LM, new Vector2(52f, 4f), new Vector2(60f, 60f));
-            s.selectButton.icon.preserveAspect = true; s.selectButton.icon.color = DeepGreen;
-            s.selectLabel = Txt(t, s.selectButton.transform, "Label", SelectText, 64, TextAlignmentOptions.Center, DeepGreen, LM, LM, new Vector2(120f, 4f), new Vector2(310f, 84f));
-            s.selectButton.label = s.selectLabel;
+            s.selectButton = Action("Select");
+            s.selectButton.icon = SlantKit.Icon("Check", s.selectButton.transform, art.iconCheck, 48f, 28f, 38f, 36f); s.selectButton.icon.color = SlantKit.Ink;
+            s.selectLabel = SlantKit.Text(art, "Label", s.selectButton.transform, SelectText, SlantWeight.Black, 48f, SlantKit.Ink, TextAlignmentOptions.Center); SlantKit.Put(s.selectLabel.rectTransform, 66f, 14f, 226f, 64f);
+            SlantResult.Enter(fx, actionBlock, 0.4f, 340f, 0f);
 
             // ---- card strip
-            var bottom = Group("Bottom", layout, BC, new Vector2(StripWidth, 1080f - StripY));
-            var view = At("Strip", bottom, null, 0f, 0f, new Vector2(StripWidth, StripHeight), true); view.color = new Color(0f, 0f, 0f, 0f);
+            var bottom = Group("Bottom", layout, BC, new Vector2(StripWidth, StripHeight + StripBottom));
+            var view = UiFactory.CreateImage("Strip", bottom, new Color(0f, 0f, 0f, 0f)); view.raycastTarget = true; UiFactory.Place(view.rectTransform, TL, TL, Vector2.zero, new Vector2(StripWidth, StripHeight));
             view.gameObject.AddComponent<RectMask2D>();
             s.strip = view.gameObject.AddComponent<ScrollRect>(); s.strip.horizontal = true; s.strip.vertical = false; s.strip.movementType = ScrollRect.MovementType.Elastic;
             var content = UiFactory.CreateRect("Content", view.transform); s.stripContent = content;
@@ -184,38 +154,28 @@ namespace RealDrive.UI
             content.anchoredPosition = new Vector2(Mathf.Max(0f, (StripWidth - contentWidth) * 0.5f), 0f);   // few cards sit in the middle
             s.strip.content = content; s.strip.viewport = view.rectTransform;
             s.strip.enabled = contentWidth > StripWidth;
-            for (int i = 0; i < count; i++) s.cards.Add(BuildCard(t, art, content, catalog.cars[i], StripPadding + i * CardPitch));
+            for (int i = 0; i < count; i++) s.cards.Add(BuildCard(art, content, catalog.cars[i], StripPadding + i * CardPitch));
+            SlantResult.Enter(fx, view.rectTransform, 0.35f, 0f, -170f);
 
-            s.toast = ToastView.Build(t, safe);
-            s.fit.targets = new[] { topLeft, top, topRight, left, right, bottom };
+            s.toast = ToastView.Build(t, safe); ((RectTransform)s.toast.transform).anchoredPosition = new Vector2(0f, 200f);   // above the cards
+            s.fit.targets = new[] { topLeft, top, topRight, nameBlock, right, bottom };
+            SlantKit.Finish(fx, 0.35f);
             return s;
         }
 
-        static void Shimmer(UITheme t, UIButton b, Sprite shape, Vector2 size)
+        static GarageCardView BuildCard(SlantArt art, RectTransform content, CarInfo car, float x)
         {
-            if (!t.shimmerEnabled || t.shimmerStreak == null) return;
-            var clip = Pic("ShimmerClip", b.transform, shape, MID, MID, Vector2.zero, size);
-            clip.transform.SetAsFirstSibling();   // under the label, the coin and the price
-            clip.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-            var streak = UiFactory.CreateImage("Shimmer", clip.transform, Color.white); streak.sprite = t.shimmerStreak; streak.raycastTarget = false;
-            var r = streak.rectTransform; r.anchorMin = r.anchorMax = LM; r.pivot = MID; r.sizeDelta = new Vector2(240f, size.y);
-            streak.gameObject.SetActive(false);
-            var sh = clip.gameObject.AddComponent<UIShimmer>(); sh.streak = streak; sh.Configure(3f, 1.2f, 0.6f, -20f, 0f);
-            b.shimmer = sh;
-        }
-
-        static GarageCardView BuildCard(UITheme t, GarageArt art, RectTransform content, CarInfo car, float x)
-        {
-            var holder = UiFactory.CreateRect("Card_" + car.id, content); UiFactory.Place(holder, TL, TL, new Vector2(x, -15f), CardSize);
+            var holder = UiFactory.CreateRect("Card_" + car.id, content); UiFactory.Place(holder, TL, TL, new Vector2(x, -4f * SlantKit.U), CardSize);
             var v = holder.gameObject.AddComponent<GarageCardView>(); v.carId = car.id;
-            v.glow = Pic("Glow", holder, art.cardGlow, MID, MID, Vector2.zero, CardSize + new Vector2(28f, 28f));
-            v.face = Pic("Face", holder, art.cardOwned, MID, MID, Vector2.zero, CardSize, true);
-            v.button = v.face.gameObject.AddComponent<UIButton>(); v.button.SetupSprites(art.cardOwned);
-            var band = Pic("NameBand", v.face.transform, null, TL, TL, new Vector2(10f, -10f), new Vector2(CardSize.x - 20f, 30f)); band.color = new Color(0f, 0f, 0f, 0.28f);
-            v.thumbnail = Pic("Thumbnail", v.face.transform, car.thumbnail, BL, BL, new Vector2(78f, 2f), new Vector2(204f, 128f)); v.thumbnail.preserveAspect = true; v.thumbnail.enabled = car.thumbnail != null;
-            v.title = Txt(t, v.face.transform, "Name", car.displayName.ToUpperInvariant(), 20, TextAlignmentOptions.MidlineLeft, Color.white, TL, TL, new Vector2(18f, -10f), new Vector2(CardSize.x - 36f, 30f), Navy);
-            v.padlock = Pic("Padlock", v.face.transform, art.padlock, BL, BL, new Vector2(24f, 38f), new Vector2(40f, 48f));
-            v.locked = Txt(t, v.face.transform, "Locked", "LOCKED", 18, TextAlignmentOptions.MidlineLeft, Color.white, BL, BL, new Vector2(16f, 10f), new Vector2(100f, 26f), Navy);
+            v.face = SlantKit.Pic("Face", holder, art.glass); UiFactory.Place(v.face.rectTransform, MID, MID, Vector2.zero, CardSize); v.face.raycastTarget = true;
+            v.button = SlantKit.MakeButton(v.face, 16f); v.face.type = Image.Type.Sliced; v.face.pixelsPerUnitMultiplier = 1f / SlantKit.U; v.face.gameObject.AddComponent<SlantSkew>().enabled = false;
+            v.normalFace = art.glass; v.selectedFace = art.cardBoxOn;
+            SlantKit.TopLine(art, v.face.transform, 16f);
+            v.glow = SlantKit.Pic("Glow", v.face.transform, art.boxGlow, SlantKit.Hex(0xffc21a, 0.55f)); v.glow.type = Image.Type.Sliced; v.glow.pixelsPerUnitMultiplier = 3f; v.glow.fillCenter = false; v.glow.gameObject.AddComponent<SlantSkew>(); SlantKit.Put(v.glow.rectTransform, -14f, -14f, 268f, 156f);
+            v.thumbnail = SlantKit.Pic("Thumbnail", v.face.transform, car.thumbnail); v.thumbnail.preserveAspect = true; v.thumbnail.enabled = car.thumbnail != null; SlantKit.Put(v.thumbnail.rectTransform, 45f, 35f, 160f, 90f);   // must stay clear of the name above: where they overlap, no two cards draw in one batch
+            v.title = SlantKit.Text(art, "Name", v.face.transform, car.displayName.ToUpperInvariant(), SlantWeight.Black, 22f, Color.white); SlantKit.Put(v.title.rectTransform, 22f, 1f, 206f, 28f);
+            v.padlock = SlantKit.Icon("Padlock", v.face.transform, art.iconLockGrey, 18f, 101f, 16f, 18f);
+            v.locked = SlantKit.Text(art, "State", v.face.transform, "LOCKED", SlantWeight.Black, 18f, Color.white); SlantKit.Put(v.locked.rectTransform, 38f, 99f, 130f, 24f);
             return v;
         }
 
@@ -226,9 +186,8 @@ namespace RealDrive.UI
             viewer = carViewer;
             if (dragArea != null) dragArea.viewer = carViewer;
             if (_theme == null) _theme = UITheme.Load();
-            if (_art == null) _art = GarageArt.Load();
             Wire();
-            Thumbnails();
+            Thumbnails(); OneSheet();
             RefreshDriver();
             Preview(_cars.Selected, false);
             for (int i = 0; i < 4; i++) SetBar(i, _to[i]);
@@ -237,19 +196,20 @@ namespace RealDrive.UI
             ScrollTo(_preview);
         }
 
-        /// <summary>Applies the screen fit and centres the car between the SPECIFICATION panel and the buttons.</summary>
+        /// <summary>Applies the screen fit and frames the car in the middle of the safe area, clear of the panels at both sides.</summary>
         public void Relayout()
         {
             if (fit != null) fit.Apply();
-            if (viewer == null || viewer.viewCamera == null) return;
+            if (viewer == null || viewer.viewCamera == null || fit == null) return;
             var canvas = GetComponentInParent<Canvas>();
             if (canvas == null) return;
             var full = (RectTransform)canvas.transform;
             if (full.rect.width <= 1f) return;
             var corners = new Vector3[4];
-            specPanel.GetWorldCorners(corners); float l = full.InverseTransformPoint(corners[2]).x;
-            ((RectTransform)buyButton.transform).GetWorldCorners(corners); float r = full.InverseTransformPoint(corners[0]).x;
-            viewer.CentreAt(((l + r) * 0.5f - full.rect.xMin) / full.rect.width);
+            ((RectTransform)fit.transform).GetWorldCorners(corners);
+            float left = full.InverseTransformPoint(corners[0]).x, right = full.InverseTransformPoint(corners[2]).x, middle = (left + right) * 0.5f;
+            float half = right - RightColumn * SlantKit.U * fit.Scale - middle;
+            viewer.Frame((middle - full.rect.xMin) / full.rect.width, half / full.rect.width);
         }
 
         /// <summary>Cars without a thumbnail get ONE snapshot, kept for the life of the screen.</summary>
@@ -264,6 +224,31 @@ namespace RealDrive.UI
                 card.thumbnail.enabled = true;
             }
         }
+
+        const int ThumbW = 256, ThumbH = 160, ThumbColumns = 6;
+        Texture2D _sheet;
+
+        /// <summary>All card pictures in ONE texture. The project packs no sprite atlases, so 35 separate pictures cost a SetPass each and the screen went over its limit of 40.</summary>
+        void OneSheet()
+        {
+            var shown = cards.FindAll(c => c.thumbnail.sprite != null);
+            if (shown.Count < 2) return;
+            int rows = (shown.Count + ThumbColumns - 1) / ThumbColumns;
+            var rt = RenderTexture.GetTemporary(ThumbW * ThumbColumns, ThumbH * rows, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var previous = RenderTexture.active; RenderTexture.active = rt;
+            GL.Clear(false, true, Color.clear);
+            GL.PushMatrix(); GL.LoadPixelMatrix(0f, rt.width, rt.height, 0f);
+            for (int i = 0; i < shown.Count; i++)   // row 0 is drawn at the bottom of the picture (sprite rects count from there)
+                Graphics.DrawTexture(new Rect(i % ThumbColumns * ThumbW, rt.height - (i / ThumbColumns + 1) * ThumbH, ThumbW, ThumbH), shown[i].thumbnail.sprite.texture);
+            GL.PopMatrix();
+            _sheet = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false) { name = "CarCardSheet", wrapMode = TextureWrapMode.Clamp };
+            _sheet.ReadPixels(new Rect(0f, 0f, rt.width, rt.height), 0, 0); _sheet.Apply(false, true);
+            RenderTexture.active = previous; RenderTexture.ReleaseTemporary(rt);
+            for (int i = 0; i < shown.Count; i++)
+                shown[i].thumbnail.sprite = Sprite.Create(_sheet, new Rect(i % ThumbColumns * ThumbW, i / ThumbColumns * ThumbH, ThumbW, ThumbH), MID, 100f, 0, SpriteMeshType.FullRect);
+        }
+
+        void OnDestroy() { if (_sheet != null) { if (Application.isPlaying) Destroy(_sheet); else DestroyImmediate(_sheet); } }
 
         void Wire()
         {
@@ -281,6 +266,7 @@ namespace RealDrive.UI
             var car = _cars.Catalog.Get(id);
             if (car == null) return;
             _preview = id;
+            carText.text = car.displayName.ToUpperInvariant();
             if (viewer != null) viewer.Show(car, animate);
             for (int i = 0; i < 4; i++) _from[i] = bars[i].rectTransform.anchorMax.x;
             _to[0] = car.speed; _to[1] = car.power; _to[2] = car.handling; _to[3] = car.acceleration;
@@ -311,8 +297,9 @@ namespace RealDrive.UI
             selectButton.gameObject.SetActive(owned);
             selectButton.Interactable = !isSelected;
             selectLabel.text = isSelected ? SelectedText : SelectText;
+            selectButton.icon.enabled = isSelected;
             foreach (var card in cards)
-                card.SetState(!_cars.IsOwned(card.carId) ? CarCardState.Locked : card.carId == selected ? CarCardState.Selected : CarCardState.Owned, _art);
+                card.SetState(!_cars.IsOwned(card.carId) ? CarCardState.Locked : card.carId == selected ? CarCardState.Selected : CarCardState.Owned);
         }
 
         void RefreshDriver()

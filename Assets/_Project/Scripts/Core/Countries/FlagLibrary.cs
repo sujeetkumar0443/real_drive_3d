@@ -5,7 +5,7 @@ using UnityEngine;
 namespace RealDrive.Core
 {
     /// <summary>
-    /// One flag Sprite per country code (Noto Color Emoji flags, Assets/_Project/Art/Flags). Built by "Real Drive > UI > Build Country Screen" into Resources/FlagLibrary.asset
+    /// One flag Sprite per country code (flat flags from flag-icons, MIT, Assets/_Project/Art/Flags). Built by "Real Drive > UI > Build Country Screen" into Resources/FlagLibrary.asset
     /// (same pattern as <see cref="IconLibrary"/>); screens call <see cref="Get"/>, never a path string.
     /// </summary>
     public sealed class FlagLibrary : ScriptableObject

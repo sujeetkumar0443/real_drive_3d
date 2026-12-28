@@ -120,12 +120,12 @@ namespace RealDrive.Tests
             Assert.AreEqual("NEXT REWARD IN 23:59:59", DailyRewardService.CountdownText(new TimeSpan(23, 59, 59))); Assert.AreEqual("NEXT REWARD IN 00:00:01", DailyRewardService.CountdownText(TimeSpan.FromMilliseconds(20))); Assert.AreEqual("NEXT REWARD IN 00:00:00", DailyRewardService.CountdownText(TimeSpan.FromSeconds(-5))); Assert.AreEqual("NEXT REWARD IN 49:05:00", DailyRewardService.CountdownText(new TimeSpan(2, 1, 5, 0)));
         }
 
-        [Test] public void SavedMenu_HasThePopup_AndNothingOfSpin_AndGarageSitsInTheMiddle()
+        [Test] public void SavedMenu_HasThePopup_AndNothingOfSpin_AndGarageIsTheFirstRow()
         {
             var m = Prefab.GetComponent<MainMenuScreen>(); Assert.IsNotNull(m.dailyPopupPrefab); Assert.IsNotNull(m.nextRewardText);
             Assert.IsFalse(Prefab.GetComponentsInChildren<Transform>(true).Any(t => t.name.ToUpperInvariant().Contains("SPIN"))); Assert.IsFalse(Prefab.GetComponentsInChildren<TextMeshProUGUI>(true).Any(t => t.text.ToUpperInvariant().Contains("SPIN")));
             Assert.IsFalse(Enum.GetNames(typeof(IconId)).Any(n => n.Contains("Spin"))); Assert.IsFalse(File.Exists("Assets/_Project/Art/Icons/icon_spin_wheel.png")); Assert.IsFalse(File.Exists("Assets/_Project/Art/UI/Menu/menu_spin_strip.png"));
-            var g = (RectTransform)m.garageButton.transform; float top = (1f - g.anchorMin.y) * 1080f - g.anchoredPosition.y, bottom = top + g.sizeDelta.y; Assert.AreEqual(top - 168f, 1080f - 52f - 156f - bottom, 2f, "the same space to the top bar and to START");
+            var g = (RectTransform)m.garageButton.transform; var d = (RectTransform)m.dailyButton.transform; Assert.AreEqual(g.anchorMin, d.anchorMin); Assert.AreEqual(130f, g.anchoredPosition.y - d.anchoredPosition.y, 0.01f, "GARAGE right above DAILY REWARD (PROMPT_73)");
         }
 
         [Test] public void Popup_HasNoAds()   // PROMPT_65 removed both slots of Daily Reward

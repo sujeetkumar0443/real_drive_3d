@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace RealDrive.UI
 {
-    /// <summary>PLACEHOLDER GPS turn panel under the minimap: a big arrow, "Turn left in 80 m", then the next instruction in small text. The arrow pulses within 30 m. Text is rewritten only when the shown value changes.</summary>
+    /// <summary>PLACEHOLDER GPS turn panel under the minimap: a big arrow, "Turn left in 250 FT", then the next instruction in small text. The arrow pulses within 30 m. Text is rewritten only when the shown value changes.</summary>
     public sealed class TurnPanelView : MonoBehaviour
     {
         Canvas _canvas;
@@ -61,21 +61,21 @@ namespace RealDrive.UI
         public void SetState(bool hasTurn, TurnType type, float turnDistance, bool hasNext, TurnType nextType, float nextDistance, float targetDistance)
         {
             bool destination = !hasTurn || targetDistance < NavigationService.DestinationAhead && targetDistance < turnDistance;
-            int d = Mathf.RoundToInt((destination ? targetDistance : turnDistance) / 10f) * 10;
-            int key = destination ? 1000000 + d : (int)type * 10000 + d;
+            float metres = destination ? targetDistance : turnDistance; int d = HudMath.DistanceKey(metres); bool now = !destination && metres < 15f;
+            int key = destination ? 90000000 + (metres <= NavigationService.DestinationAhead ? 999999 : d) : (int)type * 1000000 + (now ? 999999 : d);
             _pulseDistance = destination ? 999f : turnDistance;
             if (key != _shownKey)
             {
                 _shownKey = key;
                 _arrowRt.localRotation = Quaternion.Euler(0f, 0f, destination ? 0f : ArrowAngle(type));
-                _main.text = destination ? (targetDistance <= NavigationService.DestinationAhead ? "Destination ahead" : "Straight on " + d + " m")
-                                         : (d <= 10 ? "Turn " + Name(type) + " now" : "Turn " + Name(type) + " in " + d + " m");
+                _main.text = destination ? (targetDistance <= NavigationService.DestinationAhead ? "Destination ahead" : "Straight on " + HudMath.DistanceText(metres))
+                                         : (now ? "Turn " + Name(type) + " now" : "Turn " + Name(type) + " in " + HudMath.DistanceText(metres));
             }
-            int nk = hasNext && !destination ? (int)nextType * 100000 + Mathf.RoundToInt(nextDistance / 50f) : -1;
+            int nk = hasNext && !destination ? (int)nextType * 1000000 + HudMath.DistanceKey(nextDistance) : -1;
             if (nk != _shownNextKey)
             {
                 _shownNextKey = nk;
-                _next.text = nk < 0 ? "" : "then " + Name(nextType) + " in " + (Mathf.RoundToInt(nextDistance / 50f) * 50) + " m";
+                _next.text = nk < 0 ? "" : "then " + Name(nextType) + " in " + HudMath.DistanceText(nextDistance);
             }
         }
 

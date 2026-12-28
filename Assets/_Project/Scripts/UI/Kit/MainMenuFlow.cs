@@ -7,7 +7,7 @@ namespace RealDrive.UI
 {
     /// <summary>
     /// What each main-menu button does. One hook method each, so later screens only change this file.
-    /// START goes to <see cref="PlayTarget"/> (the Mode Selection screen). SETTINGS opens the Settings screen, GARAGE the car selection. GET COINS and + open the Get Coins screen over the menu (MainMenuScreen). PRIVACY opens the privacy policy page (<see cref="AppLinks.OpenPrivacy"/>). RATE US shows "COMING SOON".
+    /// START goes to <see cref="PlayTarget"/> (the Mode Selection screen). SETTINGS opens the Settings screen, GARAGE the car selection. GET COINS and + open the Get Coins screen over the menu (MainMenuScreen). PRIVACY opens the privacy policy page (<see cref="AppLinks.OpenPrivacy"/>). RATE US opens the store page (<see cref="AppLinks.OpenRate"/>).
     /// </summary>
     public static class MainMenuFlow
     {
@@ -30,7 +30,7 @@ namespace RealDrive.UI
 
         public static bool OnPlay(ISceneLoader loader) { LevelSession.Selected = null; return LoadingFlow.Go(loader, PlayTarget); }
         public static void OnPrivacy(ToastView toast) => SettingsFlow.OpenPrivacy(toast);
-        public static void OnRateUs(ToastView toast) { toast.Show(ComingSoon); }
+        public static void OnRateUs(ToastView toast) => SettingsFlow.OpenRate(toast);
         /// <summary>BACK in the top bar: the profile screen (BACK there returns here).</summary>
         public static bool OnBack(ISceneLoader loader) => ProfileFlow.OpenFromMenu(loader);
         /// <summary>GARAGE: the Garage scene through Loading (BACK there returns to the menu).</summary>

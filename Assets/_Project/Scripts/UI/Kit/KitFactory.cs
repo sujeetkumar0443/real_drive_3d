@@ -141,17 +141,16 @@ namespace RealDrive.UI
 
         public static PopupDialog CreatePopup(UITheme t, Transform parent)
         {
-            var dim = UiFactory.CreateImage("Popup", parent, new Color(0f, 0.02f, 0.06f, 0.78f)); UiFactory.Stretch(dim.rectTransform);
-            var panel = Panel(t, "Panel", dim.transform, new Vector2(900, 520));
+            var art = SlantArt.Need();
+            var dim = UiFactory.CreateImage("Popup", parent, new Color(0f, 0.008f, 0.024f, 0.86f)); UiFactory.Stretch(dim.rectTransform);
             var d = dim.gameObject.AddComponent<PopupDialog>();
-            var ban = Banner(t, "TitleBanner", panel.transform, new Vector2(640, 92));
-            Place(ban.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, 0), new Vector2(640, 92));
-            d.titleText = Text(t, "Title", ban.transform, "TITLE", 40, TextAlignmentOptions.Center, true);
-            UiFactory.Stretch(d.titleText.rectTransform); d.titleText.rectTransform.offsetMin = new Vector2(20, 8); d.titleText.rectTransform.offsetMax = new Vector2(-20, 0);
-            d.message = Text(t, "Message", panel.transform, "", t.bodySize, TextAlignmentOptions.Center, false);
-            d.message.textWrappingMode = TextWrappingModes.Normal; Place(d.message.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(780, 180));
-            d.yes = Button(t, "Yes", panel.transform, "YES", ButtonVariant.Green, new Vector2(300, t.buttonHeight)); Place((RectTransform)d.yes.transform, new Vector2(0.5f, 0f), new Vector2(-180, 80), new Vector2(300, t.buttonHeight));
-            d.no = Button(t, "No", panel.transform, "NO", ButtonVariant.Red, new Vector2(300, t.buttonHeight), UiIcon.None, null, false); Place((RectTransform)d.no.transform, new Vector2(0.5f, 0f), new Vector2(180, 80), new Vector2(300, t.buttonHeight));
+            var box = SlantDialog.Box(art, "Panel", dim.transform, Vector2.zero, new Vector2(720f, 380f) * SlantKit.U);
+            d.titleText = SlantDialog.Title(art, box.transform, "TITLE", 30f, 24f, 660f, 68f, 56f);
+            d.message = SlantDialog.Line(art, "Message", box.transform, "", 50f, 110f, 620f, 130f, 30f, SlantDialog.Pale);
+            d.message.textWrappingMode = TextWrappingModes.Normal;
+            d.yes = SlantDialog.Button(art, "Yes", box.transform, "YES", SlantDialog.Look.Gold, 70f, 264f, 280f, 82f, 42f);
+            d.no = SlantDialog.Button(art, "No", box.transform, "NO", SlantDialog.Look.Dark, 370f, 264f, 280f, 82f, 42f);
+            var appear = dim.gameObject.AddComponent<SlantAppear>(); appear.target = box.rectTransform; appear.group = box.gameObject.AddComponent<CanvasGroup>();
             dim.gameObject.SetActive(false);
             return d;
         }

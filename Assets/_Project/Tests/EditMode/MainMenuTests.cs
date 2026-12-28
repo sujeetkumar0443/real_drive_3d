@@ -46,7 +46,7 @@ namespace RealDrive.Tests
             var s = Make(new FakeLoader());
             foreach (var b in new[] { s.playButton, s.backButton, s.plusButton, s.dailyButton, s.coinsButton, s.garageButton, s.settingsButton, s.privacyButton, s.rateButton }) Assert.IsNotNull(b);
             string All() => string.Join("|", s.GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text));
-            foreach (var want in new[] { "START", "DAILY\nREWARD", "READY!", "GET COINS", "FREE COINS", "SELECT YOUR CAR", "GARAGE", "SETTINGS", "PRIVACY", "RATE US", "MAIN MENU" })
+            foreach (var want in new[] { "START", "TAXI MISSIONS", "DAILY REWARD", "YOUR GIFT IS READY", "GET COINS", "WATCH AND EARN", "CHOOSE YOUR CAR", "GARAGE", "SETTINGS", "PRIVACY", "RATE US", "OPEN CITY", "TAXI" })
                 StringAssert.Contains(want, All());
             Assert.AreEqual("START", s.playButton.label.text);
             Assert.AreEqual("SETTINGS", s.settingsButton.label.text); Assert.AreEqual("PRIVACY", s.privacyButton.label.text); Assert.AreEqual("RATE US", s.rateButton.label.text);
@@ -64,9 +64,9 @@ namespace RealDrive.Tests
             var s = Make(new FakeLoader());
             Assert.IsFalse(s.GetComponentsInChildren<TextMeshProUGUI>(true).Any(t => t.text.ToUpperInvariant().Contains("STORE")));
             Assert.IsFalse(s.GetComponentsInChildren<Transform>(true).Any(t => t.name == "Store"));
-            var daily = (RectTransform)s.dailyButton.transform; var coins = (RectTransform)s.coinsButton.transform;
-            Assert.AreEqual(30f, daily.anchoredPosition.y - daily.sizeDelta.y - coins.anchoredPosition.y, 0.01f, "same spacing as before");
-            Assert.AreEqual(-436f, 0.5f * (daily.anchoredPosition.y + coins.anchoredPosition.y - coins.sizeDelta.y), 0.01f, "centred where the three-card column was");
+            var garage = (RectTransform)s.garageButton.transform; var daily = (RectTransform)s.dailyButton.transform; var coins = (RectTransform)s.coinsButton.transform;
+            Assert.AreEqual(130f, garage.anchoredPosition.y - daily.anchoredPosition.y, 0.01f, "three rows, the same distance"); Assert.AreEqual(130f, daily.anchoredPosition.y - coins.anchoredPosition.y, 0.01f);
+            Assert.AreEqual(garage.sizeDelta, daily.sizeDelta); Assert.AreEqual(garage.anchoredPosition.x, coins.anchoredPosition.x, 0.01f);
         }
 
         [Test] public void Start_OpensModeSelectionThroughLoading_AndHookCanRedirect()
@@ -85,16 +85,14 @@ namespace RealDrive.Tests
             var p = new ProfileService(new SaveService(_dir)); Assert.AreEqual(1, p.Count, "profile still there");
         }
 
-        [Test] public void ComingSoonButtons_ShowAToast_AndDoNotChangeScene()
+        [Test] public void RateUs_OpensTheStoreOnce_OrShowsAToast_AndDoesNotChangeScene()
         {
-            var l = new FakeLoader(); var s = Make(l);
-            CollectionAssert.AreEqual(new[] { s.rateButton }, s.ComingSoonButtons, "only RATE US: GET COINS and + open the Get Coins screen (PROMPT_60), PRIVACY opens the policy page (PROMPT_68)");
-            foreach (var b in s.ComingSoonButtons)
-            {
-                s.toast.Hide(); Assert.IsFalse(s.toast.IsShowing);
-                b.Click();
-                Assert.IsTrue(s.toast.IsShowing, b.name); StringAssert.Contains("COMING SOON", s.toast.text.text);
-            }
+            var l = new FakeLoader(); var s = Make(l); var opened = new System.Collections.Generic.List<string>();
+            s.rateButton.Click(); Assert.IsTrue(s.toast.IsShowing, "the Editor opens nothing"); Assert.AreEqual("PLAY STORE COULD NOT BE OPENED", s.toast.text.text); Assert.IsNull(AppLinks.LastOpened);
+            s.toast.Hide(); AppLinks.BrowserOverride = u => { opened.Add(u); return true; }; s.rateButton.Click();
+            CollectionAssert.AreEqual(new[] { AppLinks.RateMarketUrl(Application.identifier) }, opened, "one tap = one opening"); Assert.IsFalse(s.toast.IsShowing);
+            s.rateButton.Click(); Assert.AreEqual(1, opened.Count, "a double tap opens it once"); Assert.IsFalse(s.toast.IsShowing);
+            foreach (var t in s.GetComponentsInChildren<TMPro.TMP_Text>(true)) if (t.transform.IsChildOf(s.toast.transform) == false) StringAssert.DoesNotContain("COMING SOON", t.text);
             Assert.AreEqual(0, l.Calls, "no scene change");
         }
 
@@ -117,7 +115,7 @@ namespace RealDrive.Tests
         [Test] public void Settings_OpensTheSettingsScene_ThroughLoading_AndNoToast()
         {
             var l = new FakeLoader(); var s = Make(l);
-            s.settingsButton.Click();
+            s.gearButton.Click();
             Assert.AreEqual(SceneNames.Loading, l.Loaded); Assert.AreEqual(SceneNames.Settings, LoadingFlow.Target); Assert.IsFalse(s.toast.IsShowing);
         }
 
@@ -131,7 +129,7 @@ namespace RealDrive.Tests
             Assert.AreEqual(3, UIShimmer.ActiveCount); Assert.LessOrEqual(UIShimmer.ActiveCount, UIShimmer.MaxActive);
             float a = s.playButton.shimmer.Offset, d = s.dailyButton.shimmer.Offset, g = s.garageButton.shimmer.Offset;
             Assert.AreEqual(MainMenuScreen.ShimmerStagger, d - a, 1e-4f); Assert.AreEqual(MainMenuScreen.ShimmerStagger, g - d, 1e-4f);
-            Assert.AreEqual(3f, s.playButton.shimmer.cycleSeconds, "one pass about every 3 s");
+            Assert.AreEqual(2f, s.playButton.shimmer.cycleSeconds, "START: one pass every 2 s (layout_01)"); Assert.AreEqual(4f, s.garageButton.shimmer.cycleSeconds, "rows: one pass every 4 s");
             Assert.Greater(s.playButton.shimmer.streakAlpha, s.garageButton.shimmer.streakAlpha, "START is slightly brighter");
             Assert.AreNotEqual(0f, s.playButton.shimmer.tiltDegrees, "diagonal");
             Assert.GreaterOrEqual(s.playButton.shimmer.streak.rectTransform.sizeDelta.x, 200f, "wide, soft sweep");
@@ -167,7 +165,7 @@ namespace RealDrive.Tests
             var s = MainMenuScreen.Build(Theme(), _host.transform); s.Bind(profiles, save, new FakeLoader());
             Assert.AreEqual("MAYA", s.nameText.text); Assert.AreEqual("LEVEL 1 | GEN: FEMALE", s.levelText.text); Assert.AreEqual("0", s.coinsText.text);
             var lib = CharacterLibrary.Load(); Assert.AreSame(lib.Get(Gender.Female, 4).portrait, s.avatarPortrait.sprite);
-            Assert.AreEqual(TextAlignmentOptions.Center, s.levelText.alignment, "chip text centred, vertically too");
+            Assert.AreEqual(TextAlignmentOptions.Left, s.levelText.alignment, "chip text left, vertically centred"); Assert.IsFalse(s.avatarIcon.enabled, "the portrait replaces the drawn head");
             var chip = (RectTransform)s.levelText.transform.parent; Assert.GreaterOrEqual(chip.sizeDelta.y - s.levelText.rectTransform.sizeDelta.y, 4f, "room above and below");
             Assert.AreEqual("LEVEL 3 | GEN: MALE", MainMenuScreen.ChipText(3, Gender.Male));
         }
@@ -177,10 +175,10 @@ namespace RealDrive.Tests
             var s = Make(new FakeLoader());
             Assert.IsTrue(s.dailyBadge.transform.parent.gameObject.activeSelf); Assert.IsTrue(s.readyBadge.activeSelf);
             var card = (RectTransform)s.dailyButton.transform; var ready = (RectTransform)s.readyBadge.transform;
-            Assert.LessOrEqual(ready.anchoredPosition.x + ready.sizeDelta.x, card.sizeDelta.x, "READY inside the card");
+            Assert.LessOrEqual(ready.anchoredPosition.x + ready.sizeDelta.x, card.sizeDelta.x, "the ready line is inside the card"); Assert.LessOrEqual(-ready.anchoredPosition.y + ready.sizeDelta.y, card.sizeDelta.y);
             var title = (RectTransform)card.Find("Title");
-            float badgeTop = card.sizeDelta.y - ready.anchoredPosition.y - ready.sizeDelta.y, titleBottom = -title.anchoredPosition.y + title.sizeDelta.y;
-            Assert.GreaterOrEqual(badgeTop, titleBottom, "READY sits below the two title lines, no overlap");
+            float badgeTop = -ready.anchoredPosition.y, titleBottom = -title.anchoredPosition.y + title.sizeDelta.y;
+            Assert.GreaterOrEqual(badgeTop, titleBottom, "the ready line sits below the title, no overlap");
         }
 
         [Test] public void IconLibrary_HasASpriteInEverySlot()
@@ -192,12 +190,10 @@ namespace RealDrive.Tests
 
         [Test] public void CardIcons_AreReplaceableSlots_FilledFromTheLibrary()
         {
-            var s = Make(new FakeLoader());
-            var slots = s.GetComponentsInChildren<MenuIconSlot>(true);
-            Assert.GreaterOrEqual(slots.Length, 6);   // bag, video coins, car, gear, shield, star
-            foreach (var sl in slots) { Assert.IsNotNull(sl.sprite, sl.transform.parent.name); Assert.AreSame(sl.sprite, sl.image.sprite); }
-            var coinIcon = s.coinsText.transform.parent.Find("Coin").GetComponent<UnityEngine.UI.Image>();
-            Assert.AreSame(IconLibrary.Get(IconId.Coin), coinIcon.sprite, "coins pill uses the coin icon");
+            var s = Make(new FakeLoader()); var art = SlantArt.Load(); Sprite Icon(Component of) => of.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite;   // PROMPT_73: the icons are fields of SlantArt
+            Assert.IsNotNull(art.iconGarage); Assert.AreSame(art.iconGarage, Icon(s.garageButton)); Assert.IsNotNull(art.iconGift); Assert.AreSame(art.iconGift, Icon(s.dailyButton)); Assert.IsNotNull(art.iconVideo); Assert.AreSame(art.iconVideo, Icon(s.coinsButton));
+            Assert.IsNotNull(art.iconGear); Assert.AreSame(art.iconGear, Icon(s.gearButton)); Assert.IsNotNull(art.iconPlus); Assert.AreSame(art.iconPlus, Icon(s.plusButton));
+            Assert.IsNotNull(art.iconCoin); Assert.AreSame(art.iconCoin, Icon(s.coinsText.transform.parent), "coins chip uses the coin icon");
         }
 
         [Test] public void Prefab_UsesMenuHeroShifted_KeepsTheMiddleFree()
@@ -205,12 +201,11 @@ namespace RealDrive.Tests
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/UI/MainMenuScreen.prefab");
             Assert.IsNotNull(prefab, "build it: Real Drive > UI > Build Main Menu Screen");
             var ui = prefab.GetComponentInChildren<UIBackground>(true); Assert.AreEqual(BackgroundId.MenuHero, ui.id);
-            Assert.AreSame(BackgroundLibrary.Get(BackgroundId.MenuHero), ui.ResolveSprite());
-            Assert.AreEqual(MainMenuScreen.BackgroundShift, ui.horizontalShift, 1e-4f);
+            Assert.AreSame(SlantArt.Load().menuBackground, ui.ResolveSprite(), "the new picture (PROMPT_73)"); Assert.IsNotNull(BackgroundLibrary.Get(BackgroundId.MenuHero), "the other screens keep the old one");
+            Assert.AreEqual(0f, ui.horizontalShift, "the car is already on the right side of the picture");
             Assert.AreEqual(3, prefab.GetComponentsInChildren<UIShimmer>(true).Length);
-            var col = (RectTransform)prefab.transform.Find("SafeArea/Column");
-            var card = (RectTransform)col.Find("DailyReward"); Assert.AreEqual(0.24f * 1920f, card.sizeDelta.x, 0.02f * 1920f, "left column about 24% wide"); Assert.LessOrEqual(card.anchoredPosition.x + card.sizeDelta.x, 0.27f * 1920f, "and the middle stays free");
-            var garage = (RectTransform)prefab.transform.Find("SafeArea/Garage"); Assert.AreEqual(0.25f * 1920f, garage.sizeDelta.x, 0.02f * 1920f, "right cards about 25% wide"); Assert.GreaterOrEqual(1920f + garage.anchoredPosition.x - garage.sizeDelta.x, 0.72f * 1920f, "and the middle stays free");
+            foreach (var name in new[] { "Garage", "DailyReward", "GetCoins" }) { var card = (RectTransform)prefab.transform.Find("SafeArea/" + name); Assert.LessOrEqual(card.anchoredPosition.x + card.sizeDelta.x * 0.5f, 0.3f * 1920f, name + ": the car stays free"); }
+            var start = (RectTransform)prefab.transform.Find("SafeArea/StartBlock"); Assert.AreEqual(new Vector2(1f, 0f), start.anchorMin); Assert.AreEqual(new Vector2(550f, 160f), start.sizeDelta);
             Assert.IsTrue(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/_Project/Scenes/MainMenu.unity") != null);
         }
 

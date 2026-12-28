@@ -10,30 +10,27 @@ using LevelResult = RealDrive.Results.LevelResult;
 namespace RealDrive.UI
 {
     /// <summary>
-    /// Flow step 10: LEVEL COMPLETE. Left panel with the green banner, three big stars (earned = gold + glow, they pop in one after another), four statistic rows (the coins count up), the DOUBLE REWARD button
-    /// (rewarded ad through <see cref="IRewardedAdService"/>, once per result), HOME / RETRY / NEXT under the panel and one square ad to the right. Layout is one 1920x1080 "Content" block that
-    /// <see cref="DesignFit"/> shrinks on wider phones. Shimmer: only NEXT and DOUBLE REWARD. One canvas, no layout groups. The only per-frame work is the intro animation (the component switches itself off when it is over)
+    /// Flow step 10: LEVEL COMPLETE, look of PROMPT_75: the level picture with a shade on the left, gold metal title, three stars (they pop in one after another), four statistic rows (the coins count up), the DOUBLE REWARD button
+    /// (rewarded ad through <see cref="IRewardedAdService"/>, once per result), HOME / RETRY / NEXT, confetti and one framed square ad to the right. Layout is one 1920x1080 "Content" block that
+    /// <see cref="DesignFit"/> shrinks on wider phones. Shimmer: only NEXT and DOUBLE REWARD. One canvas, no layout groups. Its own per-frame work is the star and coin animation (the component switches itself off when it is over; SlantFx moves the rest)
     /// and the 1 s fake ad wait; numbers go through TMP's allocation-free SetText.
     /// </summary>
     public sealed class LevelCompleteScreen : UIScreen
     {
-        // ---- reference layout (1920x1080, top-left origin)
-        public static readonly Vector2 PanelPosition = new Vector2(40f, 80f), PanelSize = new Vector2(800f, 780f);
-        public static readonly Vector2 BannerPosition = new Vector2(160f, 46f), BannerSize = new Vector2(560f, 100f);
-        public static readonly Vector2 SideStarSize = new Vector2(170f, 170f), CentreStarSize = new Vector2(210f, 210f);
-        public static readonly Vector2 RowSize = new Vector2(660f, 56f);
-        public const float RowX = 110f, RowTop = 410f, RowPitch = 66f;
-        public static readonly Vector2 DoublePosition = new Vector2(120f, 730f), DoubleSize = new Vector2(640f, 96f);
-        public const float ButtonsTop = 892f;
-        public static readonly Vector2 HomePosition = new Vector2(40f, ButtonsTop), RetryPosition = new Vector2(255f, ButtonsTop), NextPosition = new Vector2(470f, ButtonsTop);
-        public static readonly Vector2 SmallButtonSize = new Vector2(150f, 100f), NextSize = new Vector2(370f, 100f);
+        // ---- reference layout (1920x1080 units, top-left origin = the layout pixels of layout_08 x 1.25)
+        public static readonly Vector2 SideStarSize = new Vector2(138f, 138f), CentreStarSize = new Vector2(181f, 181f);
+        public static readonly Vector2 RowSize = new Vector2(650f, 75f);
+        public const float RowX = 150f, RowTop = 337.5f, RowPitch = 85f;
+        public static readonly Vector2 DoublePosition = new Vector2(150f, 710f), DoubleSize = new Vector2(650f, 107.5f);
+        public const float ButtonsTop = 940f;
+        public static readonly Vector2 HomePosition = new Vector2(150f, ButtonsTop), RetryPosition = new Vector2(320f, ButtonsTop), NextPosition = new Vector2(490f, ButtonsTop);
+        public static readonly Vector2 SmallButtonSize = new Vector2(150f, 105f), NextSize = new Vector2(310f, 105f);
         public static readonly Vector2 AdPosition = new Vector2(970f, 125f);
 
         // ---- animation
-        public const float GlowAlpha = 0.4f, StarStart = 0.25f, StarPopSeconds = 0.3f, SparkleSeconds = 0.4f, CountSeconds = 0.8f, StarOvershoot = 1.15f;
+        public const float GlowAlpha = 0.4f, StarStart = 1f, StarPopSeconds = 0.3f, SparkleSeconds = 0.4f, CountSeconds = 0.8f, StarOvershoot = 1.15f;
 
         public RectTransform content;
-        public Image panel, banner;
         public TextMeshProUGUI bannerText, passengersValue, timeValue, moodValue, coinsValue;
         public Image[] stars = new Image[3], starGlows = new Image[3], sparkles = new Image[3];
         public Image coinIcon;
@@ -49,8 +46,7 @@ namespace RealDrive.UI
         int _earned, _countFrom, _countTo, _lastShown = -1;
         float _countStart;
 
-        static readonly Vector2 TL = new Vector2(0f, 1f), MID = new Vector2(0.5f, 0.5f), LM = new Vector2(0f, 0.5f), RM = new Vector2(1f, 0.5f);
-        static readonly Color Gold = new Color(1f, 0.82f, 0.2f), Brown = new Color(0.2f, 0.08f, 0f), Dark = new Color(0.03f, 0.13f, 0.09f), Label = new Color(0.9f, 0.95f, 1f);
+        static readonly Vector2 TL = new Vector2(0f, 1f), MID = new Vector2(0.5f, 0.5f);
 
         public LevelResult Result => _result;
         public int ShimmerCount => GetComponentsInChildren<UIShimmer>(true).Length;
@@ -62,9 +58,9 @@ namespace RealDrive.UI
         float StarEnd => StarStart + _earned * StarPopSeconds;
         float CountEnd => _countStart + CountSeconds;
 
-        public static Vector2 StarCentre(int i) => i == 1 ? new Vector2(440f, 262f) : new Vector2(i == 0 ? 270f : 610f, 290f);
+        public static Vector2 StarCentre(int i) => i == 1 ? new Vector2(475f, 232.5f) : new Vector2(i == 0 ? 287.5f : 662.5f, 255f);
         public static Vector2 StarSizeOf(int i) => i == 1 ? CentreStarSize : SideStarSize;
-        public static float StarAngle(int i) => i == 0 ? 8f : i == 2 ? -8f : 0f;   // the side stars lean away from the centre one, like the picture
+        public static float StarSpin(float p) => -90f * (1f - Mathf.Clamp01(p / 0.7f));   // a star turns upright as it pops in
         public static float RowY(int i) => RowTop + i * RowPitch;
 
         // ------------------------------------------------------------------ pure animation rules (tested)
@@ -84,102 +80,77 @@ namespace RealDrive.UI
         // ------------------------------------------------------------------ build
         public static LevelCompleteScreen Build(UITheme t, Transform parent)
         {
-            var art = LevelCompleteArt.Load();
-            if (art == null || art.starOn == null || art.banner == null) throw new System.InvalidOperationException("LevelCompleteArt missing: run Real Drive > UI > Build Level Complete Screen first.");
+            var art = SlantArt.Need();
             var root = UiFactory.CreateRect("LevelCompleteScreen", parent); UiFactory.Stretch(root);
             root.gameObject.AddComponent<CanvasGroup>();
             var s = root.gameObject.AddComponent<LevelCompleteScreen>();
+            var fx = root.gameObject.AddComponent<SlantFx>();
 
-            s.BindBackground(UIBackground.Build(root, BackgroundId.LevelComplete, t.backgroundGradient));   // default 35% overlay + vignette
+            s.BindBackground(SlantKit.Background(t, root, BackgroundId.LevelComplete, null, true));
+            SlantResult.SideShade(root, art.sideShadeResult, 0.56f);
             var safe = UiFactory.CreateRect("SafeArea", root); UiFactory.Stretch(safe); safe.gameObject.AddComponent<SafeAreaFitter>();
             var layout = UiFactory.CreateRect("Layout", safe); UiFactory.Stretch(layout); s.fit = layout.gameObject.AddComponent<DesignFit>();
             s.content = UiFactory.CreateRect("Content", layout); UiFactory.Place(s.content, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(1920f, 1080f));
 
-            s.panel = KitFactory.Panel(t, "Panel", s.content, PanelSize);
-            s.panel.color = new Color(0.8f, 1f, 0.72f, 0.98f);   // steel blue like the picture (the kit panel alone is a saturated royal blue)
-            UiFactory.Place(s.panel.rectTransform, TL, TL, PanelPosition * new Vector2(1f, -1f), PanelSize);
+            s.bannerText = SlantResult.Title(art, "Title", s.content, "LEVEL COMPLETE", 92f, art.metalGold, 1f); s.bannerText.alignment = TextAlignmentOptions.Center;
+            SlantKit.Put(s.bannerText.rectTransform, 100f, 10f, 560f, 104f);
+            var line = SlantKit.Pic("Line", s.content, art.goldFade); SlantKit.Put(line.rectTransform, 230f, 112f, 300f, 5f);
+            fx.Slide(s.bannerText.rectTransform, 0.15f, 0f, 90f * SlantKit.U); fx.Slide(line.rectTransform, 0.3f, 0f, 90f * SlantKit.U);
 
             BuildStars(t, art, s);
-            BuildRows(t, art, s);
-            BuildButtons(t, s);
-
-            s.banner = UiFactory.CreateImage("Banner", s.content, Color.white); s.banner.sprite = art.banner; s.banner.raycastTarget = false;
-            UiFactory.Place(s.banner.rectTransform, TL, TL, BannerPosition * new Vector2(1f, -1f), BannerSize);
-            s.bannerText = KitFactory.Text(t, "Title", s.banner.transform, "LEVEL COMPLETE", 54, TextAlignmentOptions.Center, false, Dark);
-            s.bannerText.fontStyle = FontStyles.Italic | FontStyles.UpperCase | FontStyles.Bold; s.bannerText.enableAutoSizing = true; s.bannerText.fontSizeMax = 54; s.bannerText.fontSizeMin = 36;
-            UiFactory.Stretch(s.bannerText.rectTransform); s.bannerText.rectTransform.offsetMin = new Vector2(40f, 6f); s.bannerText.rectTransform.offsetMax = new Vector2(-40f, 0f);
+            BuildRows(art, s, fx);
+            BuildButtons(t, art, s, fx);
 
             s.adSlot = AdSlot.Build(t, s.content, AdSlotType.MediumRectangle, AdPlacement.MrecLevelComplete);
             UiFactory.Place(s.adSlot.Rect, TL, TL, AdPosition * new Vector2(1f, -1f), AdSlot.MediumRectangleSize);
+            SlantResult.FrameAd(art, s.adSlot);
             s.toast = ToastView.Build(t, safe); s.adSlot.blockers = new[] { s.toast.gameObject };
+            var paper = UiFactory.CreateRect("Confetti", root); UiFactory.Stretch(paper); paper.gameObject.AddComponent<SlantConfetti>().raycastTarget = false;
             s.fit.targets = new[] { s.content };
+            SlantKit.Finish(fx, 0.4f);
             return s;
         }
 
-        static void BuildStars(UITheme t, LevelCompleteArt art, LevelCompleteScreen s)
+        static void BuildStars(UITheme t, SlantArt art, LevelCompleteScreen s)
         {
             for (int i = 0; i < 3; i++)
             {
                 var c = StarCentre(i); var size = StarSizeOf(i);
-                var glow = UiFactory.CreateImage("Glow" + i, s.content, new Color(1f, 0.78f, 0.15f, GlowAlpha)); glow.sprite = t.glow; glow.raycastTarget = false;
-                UiFactory.Place(glow.rectTransform, TL, MID, new Vector2(c.x, -c.y), size * 1.35f);
-                var st = UiFactory.CreateImage("Star" + i, s.content, Color.white); st.sprite = art.starOn; st.raycastTarget = false; st.preserveAspect = true;
-                UiFactory.Place(st.rectTransform, TL, MID, new Vector2(c.x, -c.y), size); st.rectTransform.localEulerAngles = new Vector3(0f, 0f, StarAngle(i));
+                var glow = UiFactory.CreateImage("Glow" + i, s.content, new Color(1f, 0.69f, 0f, GlowAlpha)); glow.sprite = art.resultStarGlow; glow.raycastTarget = false;
+                UiFactory.Place(glow.rectTransform, TL, MID, new Vector2(c.x, -c.y), size * 1.47f);
+                var st = UiFactory.CreateImage("Star" + i, s.content, Color.white); st.sprite = art.resultStarOn; st.raycastTarget = false; st.preserveAspect = true;
+                UiFactory.Place(st.rectTransform, TL, MID, new Vector2(c.x, -c.y), size);
                 var sp = UiFactory.CreateImage("Sparkle" + i, s.content, new Color(1f, 0.97f, 0.8f, 0f)); sp.sprite = t.glow; sp.raycastTarget = false;
                 UiFactory.Place(sp.rectTransform, TL, MID, new Vector2(c.x, -c.y), size); sp.gameObject.SetActive(false);
                 s.stars[i] = st; s.starGlows[i] = glow; s.sparkles[i] = sp;
             }
         }
 
-        static TextMeshProUGUI BuildRow(UITheme t, LevelCompleteArt art, LevelCompleteScreen s, int index, string label, Color valueColor, bool gold)
+        static void BuildRows(SlantArt art, LevelCompleteScreen s, SlantFx fx)
         {
-            var row = UiFactory.CreateImage("Row" + index, s.content, Color.white); row.sprite = art.row; row.raycastTarget = false;
-            UiFactory.Place(row.rectTransform, TL, TL, new Vector2(RowX, -RowY(index)), RowSize);
-            var l = KitFactory.Text(t, "Label", row.transform, label, 34, TextAlignmentOptions.Left, false, Label);
-            l.fontStyle = FontStyles.Bold | FontStyles.Italic | FontStyles.UpperCase; l.enableAutoSizing = true; l.fontSizeMax = 34; l.fontSizeMin = 24;
-            UiFactory.Place(l.rectTransform, LM, LM, new Vector2(26f, 1f), new Vector2(380f, 50f));
-            var v = KitFactory.Text(t, "Value", row.transform, "", 44, TextAlignmentOptions.Right, gold, valueColor);
-            v.fontStyle = FontStyles.Bold | FontStyles.Italic; v.enableAutoSizing = true; v.fontSizeMax = 44; v.fontSizeMin = 28;
-            if (gold) { v.outlineColor = Brown; v.outlineWidth = 0.25f; }
-            UiFactory.Place(v.rectTransform, RM, RM, new Vector2(-24f, 1f), new Vector2(220f, 52f));
-            return v;
+            var labels = new[] { "PASSENGERS DELIVERED", "TIME", "PASSENGER MOOD", "COINS EARNED" }; var values = new TextMeshProUGUI[4];
+            for (int i = 0; i < 4; i++)
+            {
+                values[i] = SlantResult.StatRow(art, s.content, i, RowY(i) / SlantKit.U, labels[i], i == 3 ? SlantKit.Gold : Color.white);
+                fx.Slide((RectTransform)values[i].transform.parent, 1.5f + 0.15f * i, -700f * SlantKit.U, 0f);
+            }
+            s.passengersValue = values[0]; s.timeValue = values[1]; s.moodValue = values[2]; s.coinsValue = values[3];
+            s.coinIcon = SlantKit.Icon("Coin", s.coinsValue.transform.parent, IconLibrary.Get(IconId.Coin), 350f, 12f, 36f, 36f); s.coinIcon.enabled = s.coinIcon.sprite != null;
         }
 
-        static void BuildRows(UITheme t, LevelCompleteArt art, LevelCompleteScreen s)
+        static void BuildButtons(UITheme t, SlantArt art, LevelCompleteScreen s, SlantFx fx)
         {
-            s.passengersValue = BuildRow(t, art, s, 0, "PASSENGERS DELIVERED", Color.white, false);
-            s.timeValue = BuildRow(t, art, s, 1, "TIME", Color.white, false);
-            s.moodValue = BuildRow(t, art, s, 2, "PASSENGER MOOD", Color.white, false);
-            s.coinsValue = BuildRow(t, art, s, 3, "COINS EARNED", Gold, true);
-            var coinRow = s.coinsValue.transform.parent;
-            s.coinIcon = UiFactory.CreateImage("Coin", coinRow, Color.white); s.coinIcon.sprite = IconLibrary.Get(IconId.Coin); s.coinIcon.enabled = s.coinIcon.sprite != null; s.coinIcon.raycastTarget = false; s.coinIcon.preserveAspect = true;
-            UiFactory.Place(s.coinIcon.rectTransform, RM, RM, new Vector2(-190f, 0f), new Vector2(50f, 50f));   // fixed spot left of the value, like the picture
-        }
+            float Lx(float units) => units / SlantKit.U;
+            s.doubleButton = SlantResult.Button(art, "DoubleReward", s.content, art.gold, Lx(DoublePosition.x), Lx(DoublePosition.y), Lx(DoubleSize.x), Lx(DoubleSize.y), 24f, art.iconAdVideo, SlantKit.Ink, 46f, 70f, "DOUBLE REWARD", 38f, SlantKit.Ink);
+            SlantKit.MainSweep(t, s.doubleButton, art.gold, 24f, 150f, 4f, 0.8f, 0.6f, 0f);
+            s.homeButton = SlantResult.Button(art, "Home", s.content, art.darkButton, Lx(HomePosition.x), Lx(HomePosition.y), Lx(SmallButtonSize.x), Lx(SmallButtonSize.y), 22f, art.iconHome, SlantKit.Gold, 40f, Lx(SmallButtonSize.x) * 0.5f, null, 0f, Color.white);
+            s.retryButton = SlantResult.Button(art, "Retry", s.content, art.darkButton, Lx(RetryPosition.x), Lx(RetryPosition.y), Lx(SmallButtonSize.x), Lx(SmallButtonSize.y), 22f, art.iconRetry, SlantKit.Gold, 40f, Lx(SmallButtonSize.x) * 0.5f, null, 0f, Color.white);
+            SlantResult.GoldEdge(s.homeButton.transform, 22f, SlantKit.Gold); SlantResult.GoldEdge(s.retryButton.transform, 22f, SlantKit.Gold);
+            s.nextButton = SlantResult.Button(art, "Next", s.content, art.greenButton, Lx(NextPosition.x), Lx(NextPosition.y), Lx(NextSize.x), Lx(NextSize.y), 22f, art.iconChevrons, Color.white, 38f, Lx(NextSize.x) - 56f, "NEXT", 52f, Color.white);
+            SlantKit.MainSweep(t, s.nextButton, art.greenButton, 22f, 120f, 4f, 0.8f, 0.55f, 1.4f);
 
-        static void BuildButtons(UITheme t, LevelCompleteScreen s)
-        {
-            s.doubleButton = KitFactory.Button(t, "DoubleReward", s.content, "DOUBLE REWARD", ButtonVariant.Yellow, DoubleSize, UiIcon.None, null, true);
-            UiFactory.Place((RectTransform)s.doubleButton.transform, TL, TL, new Vector2(DoublePosition.x, -DoublePosition.y), DoubleSize);
-            s.doubleButton.label.color = new Color(0.2f, 0.08f, 0f); s.doubleButton.label.outlineWidth = 0f; s.doubleButton.label.fontStyle = FontStyles.Bold | FontStyles.Italic | FontStyles.UpperCase;
-            s.doubleButton.label.fontSize = 40; s.doubleButton.label.fontSizeMax = 40; s.doubleButton.label.fontSizeMin = 26;
-            s.doubleButton.label.rectTransform.offsetMin = new Vector2(150f, 0f); s.doubleButton.label.rectTransform.offsetMax = new Vector2(-40f, 0f);
-            var ic = UiFactory.CreateImage("Icon", s.doubleButton.transform, Color.white); ic.sprite = IconLibrary.Get(IconId.VideoCoins); ic.enabled = ic.sprite != null; ic.raycastTarget = false; ic.preserveAspect = true;
-            UiFactory.Place(ic.rectTransform, LM, MID, new Vector2(88f, 6f), new Vector2(112f, 112f));
-            s.doubleButton.icon = ic;
-
-            s.homeButton = KitFactory.Button(t, "Home", s.content, "", ButtonVariant.Blue, SmallButtonSize, UiIcon.Home, null, false);
-            s.homeButton.icon.rectTransform.sizeDelta = new Vector2(72f, 72f);
-            UiFactory.Place((RectTransform)s.homeButton.transform, TL, TL, new Vector2(HomePosition.x, -HomePosition.y), SmallButtonSize);
-            s.retryButton = KitFactory.Button(t, "Retry", s.content, "", ButtonVariant.Blue, SmallButtonSize, UiIcon.Retry, null, false);
-            s.retryButton.icon.rectTransform.sizeDelta = new Vector2(72f, 72f);
-            UiFactory.Place((RectTransform)s.retryButton.transform, TL, TL, new Vector2(RetryPosition.x, -RetryPosition.y), SmallButtonSize);
-            s.nextButton = KitFactory.Button(t, "Next", s.content, "NEXT", ButtonVariant.Green, NextSize, UiIcon.None, null, true);
-            UiFactory.Place((RectTransform)s.nextButton.transform, TL, TL, new Vector2(NextPosition.x, -NextPosition.y), NextSize);
-            s.nextButton.label.fontSize = 56; s.nextButton.label.fontSizeMax = 56; s.nextButton.label.fontStyle = FontStyles.Bold | FontStyles.Italic | FontStyles.UpperCase;
-            s.nextButton.label.rectTransform.offsetMin = new Vector2(40f, 0f); s.nextButton.label.rectTransform.offsetMax = new Vector2(-96f, 0f);
-            var chev = UiFactory.CreateImage("Chevron", s.nextButton.transform, Color.white); chev.sprite = t.Icon(UiIcon.Next); chev.raycastTarget = false; chev.preserveAspect = true;
-            UiFactory.Place(chev.rectTransform, RM, MID, new Vector2(-82f, 4f), new Vector2(60f, 60f));
-            s.nextButton.icon = chev;
+            SlantResult.Enter(fx, (RectTransform)s.doubleButton.transform, 2.3f, 0f, -220f);
+            SlantResult.Enter(fx, (RectTransform)s.homeButton.transform, 2.5f, 0f, -220f); SlantResult.Enter(fx, (RectTransform)s.retryButton.transform, 2.6f, 0f, -220f); SlantResult.Enter(fx, (RectTransform)s.nextButton.transform, 2.7f, 0f, -220f);
         }
 
         // ------------------------------------------------------------------ binding
@@ -201,7 +172,7 @@ namespace RealDrive.UI
             passengersValue.text = result.passengersDelivered + " / " + result.passengersTotal;
             int secs = Mathf.Max(0, Mathf.RoundToInt(result.timeSeconds)); timeValue.text = (secs / 60) + ":" + (secs % 60).ToString("00");
             moodValue.text = Mathf.RoundToInt(result.moodPercent) + "%";
-            for (int i = 0; i < 3; i++) { bool on = i < _earned; stars[i].sprite = on ? LevelCompleteArt.Load().starOn : LevelCompleteArt.Load().starOff; starGlows[i].gameObject.SetActive(on); sparkles[i].gameObject.SetActive(false); }
+            for (int i = 0; i < 3; i++) { bool on = i < _earned; stars[i].sprite = on ? SlantArt.Load().resultStarOn : SlantArt.Load().resultStarOff; starGlows[i].gameObject.SetActive(on); sparkles[i].gameObject.SetActive(false); }
 
             _countFrom = 0; _countTo = Mathf.Max(0, result.coinsEarned); _countStart = StarEnd; _lastShown = -1;
             bool used = LevelResultSession.RewardUsed;
@@ -245,7 +216,7 @@ namespace RealDrive.UI
         {
             float dt = Time.unscaledDeltaTime;
             if (_adPending && _ads != null) _ads.Tick(dt);
-            bool running = Advance(dt);
+            bool running = Advance(Mathf.Min(dt, SlantFx.MaxStep));   // the same steps as the slide-in: a slow first frame does not skip the stars
             if (!running && !_adPending) enabled = false;
         }
 
@@ -258,7 +229,7 @@ namespace RealDrive.UI
                 var rt = stars[i].rectTransform; var gl = starGlows[i]; var sp = sparkles[i];
                 if (i >= _earned) { SetScale(rt, 1f); continue; }
                 float start = StarStart + i * StarPopSeconds, p = (_t - start) / StarPopSeconds, sc = StarPop(p);
-                SetScale(rt, sc);
+                SetScale(rt, sc); rt.localEulerAngles = new Vector3(0f, 0f, StarSpin(p));
                 var gc = gl.color; gc.a = GlowAlpha * Mathf.Clamp01(sc); gl.color = gc; gl.rectTransform.localScale = new Vector3(sc, sc, 1f);
                 float ps = (_t - start - StarPopSeconds * 0.5f) / SparkleSeconds;   // the sparkle starts halfway through the pop
                 bool spark = ps > 0f && ps < 1f;
@@ -284,8 +255,8 @@ namespace RealDrive.UI
         void SetDoubleLabel(bool used)
         {
             doubleButton.label.text = used ? "DOUBLED!" : "DOUBLE REWARD +" + _result.coinsEarned;
-            doubleButton.label.color = used ? new Color(0.12f, 0.16f, 0.26f) : new Color(0.2f, 0.08f, 0f);   // readable on the grey disabled face
-            if (doubleButton.icon != null) doubleButton.icon.color = used ? new Color(0.7f, 0.7f, 0.75f, 1f) : Color.white;
+            doubleButton.label.color = SlantKit.Ink;
+            if (doubleButton.icon != null) doubleButton.icon.color = used ? SlantKit.Hex(0x15110a, 0.5f) : SlantKit.Ink;
             doubleButton.Interactable = !used && !_adPending && _ads != null && _ads.IsReady;
         }
 

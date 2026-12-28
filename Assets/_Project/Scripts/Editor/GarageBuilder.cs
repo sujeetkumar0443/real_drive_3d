@@ -24,9 +24,9 @@ namespace RealDrive.EditorTools
     {
         const string ArtDir = "Assets/_Project/Art/UI/Garage", ThumbDir = "Assets/_Project/Art/UI/Garage/Thumbnails", DataDir = "Assets/_Project/Data/Vehicles/Garage";
         const string ArtPath = "Assets/_Project/Resources/GarageArt.asset", CatalogPath = "Assets/_Project/Resources/CarCatalog.asset";
-        const string PrefabPath = "Assets/_Project/Prefabs/UI/GarageScreen.prefab", ScenePath = "Assets/_Project/Scenes/Garage.unity", ShadowMatPath = "Assets/_Project/Materials/Garage_Pedestal.mat";
-        const string SideMatPath = "Assets/_Project/Materials/Garage_PedestalSide.mat", ContactMatPath = "Assets/_Project/Materials/Garage_ContactShadow.mat";
-        const float TurntableTop = 0.01f, DiscSize = 5.35f;
+        const string PrefabPath = "Assets/_Project/Prefabs/UI/GarageScreen.prefab", ScenePath = "Assets/_Project/Scenes/Garage.unity";
+        const string ContactMatPath = "Assets/_Project/Materials/Garage_ContactShadow.mat";
+        const float TurntableTop = 0.01f;
         const string TaxiId = "urban";   // the car the taxi missions have used so far
 
         [MenuItem("Real Drive/UI/Build Garage Screen")]
@@ -268,52 +268,31 @@ namespace RealDrive.EditorTools
             return m;
         }
 
-        static Transform Disc(string name, Material material, float size)
+        /// <summary>Camera, lights and the 3D showroom with its turntable (PROMPT_77, numbers of layout_11).</summary>
+        internal static GarageCarViewer BuildStage(out Camera camera)
         {
-            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad); quad.name = name;
-            UnityEngine.Object.DestroyImmediate(quad.GetComponent<Collider>());
-            quad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            quad.transform.localScale = new Vector3(size, size, 1f);
-            var mr = quad.GetComponent<MeshRenderer>(); mr.sharedMaterial = material; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
-            return quad.transform;
-        }
-
-        /// <summary>Camera, one key light, one fill light, pedestal, turntable and the background canvas behind the car.</summary>
-        internal static GarageCarViewer BuildStage(UITheme theme, out Canvas backgroundCanvas, out Camera camera)
-        {
-            RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.52f, 0.5f, 0.5f);
             var camGo = new GameObject("GarageCamera", typeof(Camera)); camGo.tag = "MainCamera";
             camera = camGo.GetComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = Color.black; camera.fieldOfView = 25f; camera.nearClipPlane = 1f; camera.farClipPlane = 60f;
-            camGo.transform.rotation = Quaternion.Euler(9f, 0f, 0f);
-            camGo.transform.position = new Vector3(0f, 0.95f, 0f) - camGo.transform.forward * 12f;
+            camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = GarageShowroom.Back; camera.fieldOfView = 30f; camera.nearClipPlane = 0.5f; camera.farClipPlane = 60f;
+            camGo.transform.position = new Vector3(0f, TurntableTop + 2.3f, -9.4f);
+            camGo.transform.LookAt(new Vector3(0f, TurntableTop + 0.52f, 0f));
 
-            Light Sun(string name, float intensity, Vector3 euler, Color colour)
+            var stage = GarageShowroom.Build(TurntableTop);
+            Light Make(string name, LightType type, float intensity, Color colour, Vector3 at, Vector3 euler)
             {
-                var l = new GameObject(name, typeof(Light)).GetComponent<Light>(); l.type = LightType.Directional; l.intensity = intensity; l.color = colour; l.shadows = LightShadows.None;
-                l.transform.rotation = Quaternion.Euler(euler); return l;
+                var l = new GameObject(name, typeof(Light)).GetComponent<Light>(); l.type = type; l.intensity = intensity; l.color = colour; l.shadows = LightShadows.None; l.range = 15f;
+                l.transform.position = at; l.transform.rotation = Quaternion.Euler(euler); return l;
             }
-            RenderSettings.sun = Sun("KeyLight", 1.35f, new Vector3(38f, -28f, 0f), new Color(1f, 0.95f, 0.86f));
-            Sun("RimLight", 0.6f, new Vector3(20f, 140f, 0f), new Color(0.72f, 0.82f, 1f));
-
-            var pedestal = Disc("Pedestal", Flat(ShadowMatPath, "pedestal", 3002), DiscSize);
-            pedestal.position = new Vector3(0f, TurntableTop, 0f);
-            var side = Disc("PedestalSide", Flat(SideMatPath, "pedestal_base", 3001), DiscSize);
-            side.position = new Vector3(0f, TurntableTop - 0.08f, 0f);
-            side.SetParent(pedestal, true);
+            RenderSettings.sun = Make("KeyLight", LightType.Directional, 1.05f, new Color(1f, 0.945f, 0.86f), Vector3.zero, new Vector3(52f, -22f, 0f));
+            Make("RimLight", LightType.Directional, 0.55f, new Color(0.72f, 0.82f, 1f), Vector3.zero, new Vector3(20f, 140f, 0f));
+            Make("BlueLight", LightType.Point, 11f, new Color(0.44f, 0.66f, 1f), new Vector3(-6.5f, 3.6f, 4f), Vector3.zero);
+            Make("OrangeLight", LightType.Point, 9f, new Color(1f, 0.65f, 0.25f), new Vector3(6.5f, 3.2f, 4f), Vector3.zero);
 
             var turntable = new GameObject("Turntable").transform;
             turntable.position = new Vector3(0f, TurntableTop, 0f);   // wheels, shadow and disc share one plane
             var viewer = new GameObject("GarageCarViewer").AddComponent<GarageCarViewer>();
-            viewer.viewCamera = camera; viewer.turntable = turntable; viewer.pedestal = pedestal;
+            viewer.viewCamera = camera; viewer.turntable = turntable; viewer.pedestal = stage;
             viewer.shadowMaterial = Flat(ContactMatPath, "contact_shadow", 3003);
-
-            backgroundCanvas = UiFactory.CreateCanvas("BackgroundCanvas", 0);
-            backgroundCanvas.renderMode = RenderMode.ScreenSpaceCamera; backgroundCanvas.worldCamera = camera; backgroundCanvas.planeDistance = 45f;
-            UnityEngine.Object.DestroyImmediate(backgroundCanvas.GetComponent<GraphicRaycaster>());
-            var bg = UIBackground.Build(backgroundCanvas.transform, BackgroundId.Garage, theme.backgroundGradient);
-            bg.backgroundSprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{ArtDir}/showroom.png");
-            bg.overlayAlpha = 0f; bg.vignetteStrength = 0f; bg.Apply();   // the painting has its own vignette
             return viewer;
         }
 
@@ -325,7 +304,7 @@ namespace RealDrive.EditorTools
             UnityEngine.Object.DestroyImmediate(host);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var viewer = BuildStage(theme, out _, out _);
+            var viewer = BuildStage(out _);
             var canvas = UiFactory.CreateCanvas("GarageCanvas", 1);
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, canvas.transform);
             var placed = instance.GetComponent<GarageScreen>();
@@ -337,81 +316,6 @@ namespace RealDrive.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             UiKitBuilder.SetBuildScenes();
             log.AppendLine("prefab " + PrefabPath + ", scene " + ScenePath);
-        }
-
-        // ------------------------------------------------------------------ stills
-
-        /// <summary>Selected car, locked car and the selected car at 0 / 120 / 240 degrees, each at 1920x1080 and 2400x1080, into Documentation/Stills.</summary>
-        public static void BatchStills()
-        {
-            try
-            {
-                Directory.CreateDirectory("Documentation/Stills");
-                ShaderUtil.allowAsyncCompilation = false;
-                Still("warmup", 640, 360, false, null);
-                File.Delete("Documentation/Stills/warmup.png");
-                foreach (var (w, h, suffix) in new[] { (1920, 1080, ""), (2400, 1080, "_wide") })
-                {
-                    Still("garage_selected" + suffix, w, h, false, null);
-                    Still("garage_locked" + suffix, w, h, true, null);
-                    foreach (int angle in new[] { 0, 120, 240 }) Still($"garage_angle{angle:000}{suffix}", w, h, false, angle);
-                }
-            }
-            catch (Exception e) { Debug.LogError("[RealDrive] Garage stills failed: " + e); File.WriteAllText("Logs/ui_garage_stills_error.txt", e.ToString()); EditorApplication.Exit(1); }
-        }
-
-        /// <summary>PROMPT_43: the owned taxi at 1920x1080, 2400x1080 and 1280x720, and a locked car (BUY next to the ad), into Logs/garage43_*.png.</summary>
-        public static void BatchStills43()
-        {
-            try
-            {
-                Directory.CreateDirectory("Logs");
-                ShaderUtil.allowAsyncCompilation = false;
-                Still("warmup", 640, 360, false, null); File.Delete("Documentation/Stills/warmup.png");
-                foreach (var (w, h) in new[] { (1920, 1080), (2400, 1080), (1280, 720) }) Still($"garage43_{w}", w, h, false, null, "Logs");
-                Still("garage43_locked", 1920, 1080, true, null, "Logs");
-                Still("garage43_side", 1920, 1080, false, 90, "Logs");
-            }
-            catch (Exception e) { Debug.LogError("[RealDrive] Garage stills failed: " + e); File.WriteAllText("Logs/ui_garage_stills_error.txt", e.ToString()); EditorApplication.Exit(1); }
-        }
-
-        static void Still(string name, int w, int h, bool locked, int? angle, string dir = "Documentation/Stills")
-        {
-            var theme = UITheme.Load();
-            var catalog = CarCatalog.Load();
-            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
-            var viewer = BuildStage(theme, out var background, out var camera);
-            camera.targetTexture = rt;
-            // the screen canvas is an overlay in the game; for the still it is a camera canvas just in front of the camera
-            var canvas = UiFactory.CreateCanvas("GarageCanvas", 1);
-            canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = camera; canvas.planeDistance = 2f;
-
-            var save = new MemorySave();
-            var profiles = new ProfileService(save); profiles.Create("ALEX", 2, out _); profiles.Select(1); profiles.SetLook(1, Gender.Female, 2);
-            var data = new ProgressData { coins = 12450, levels = { new LevelRecord { id = "L1", stars = 3 }, new LevelRecord { id = "L2", stars = 2 }, new LevelRecord { id = "L3", stars = 1 } } };
-            save.Save(ProfileService.ProgressKey(1), data);
-            var screen = GarageScreen.Build(theme, canvas.transform, catalog);
-            UIShimmer.ResetForTests();
-            Canvas.ForceUpdateCanvases();
-            var service = new CarService(catalog, save, profiles);
-            screen.Bind(service, profiles, null, viewer);
-            camera.Render();   // the canvases get their real size with the first render; the backgrounds and the layout are applied after it
-            if (locked) screen.Preview(catalog.cars[2].id, false);
-            screen.Tick(1f);
-            if (angle.HasValue) viewer.Rotator.Reset(angle.Value);
-            viewer.Apply();
-            Canvas.ForceUpdateCanvases();
-            foreach (var bg in background.GetComponentsInChildren<UIBackground>()) bg.Apply();
-            screen.Relayout();
-            camera.Render(); Canvas.ForceUpdateCanvases(); camera.Render();
-
-            var previous = RenderTexture.active; RenderTexture.active = rt;
-            var tex = new Texture2D(w, h, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply();
-            RenderTexture.active = previous;
-            File.WriteAllBytes($"{dir}/{name}.png", tex.EncodeToPNG());
-            UnityEngine.Object.DestroyImmediate(tex);
-            camera.targetTexture = null; viewer.Clear(); rt.Release(); UnityEngine.Object.DestroyImmediate(rt);
         }
     }
 }

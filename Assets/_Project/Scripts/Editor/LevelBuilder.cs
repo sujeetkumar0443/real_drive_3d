@@ -156,7 +156,7 @@ namespace RealDrive.EditorTools
                 def.startHour = plan.hour; def.trafficDensity = plan.density; def.trafficShare = plan.share > 0f ? plan.share : 1f;
                 def.coinsPerStar = 40 + i * 10; def.moodBonus = 5 + i;
                 def.unlockRequiresLevelId = i == 0 ? "" : $"level_{i:00}";
-                def.carRestriction = plan.car;
+                def.carRestriction = "";   // PROMPT_82: every level uses the car chosen in the Garage
                 def.description = trips.Length == 1 ? $"Pick up the passenger at {trips[0].pickupId} and take them to {trips[0].destinationName}. Keep them happy." : $"{trips.Length} passengers in a row. Each one starts happy; crashes and rough driving make them angry.";
                 def.trips = trips;
                 EditorUtility.SetDirty(def);

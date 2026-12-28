@@ -10,6 +10,8 @@ using RealDrive.UI;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
+using Image = UnityEngine.UI.Image;
 using LevelResult = RealDrive.Results.LevelResult;
 
 namespace RealDrive.Tests
@@ -70,18 +72,15 @@ namespace RealDrive.Tests
         // ------------------------------------------------------------------ StarRating
         [Test] public void StarRating_ThreeStars_Boundaries()
         {
-            Assert.AreEqual(3, StarRating.Calculate(3, 3, 85f, 70f, 100f), "mood exactly 85 and time exactly 70% of the limit");
-            Assert.AreEqual(3, StarRating.Calculate(3, 3, 100f, 1f, 100f));
-            Assert.AreEqual(2, StarRating.Calculate(3, 3, 84.9f, 60f, 100f), "mood just below 85");
-            Assert.AreEqual(2, StarRating.Calculate(3, 3, 95f, 70.5f, 100f), "time just over 70%");
+            Assert.AreEqual(3, StarRating.Calculate(3, 3, 85f, 70f, 100f), "mood exactly 85");
+            Assert.AreEqual(3, StarRating.Calculate(3, 3, 96f, 99f, 100f), "time does not take a star");
+            Assert.AreEqual(2, StarRating.Calculate(3, 3, 84.9f, 1f, 100f), "mood just below 85");
         }
 
         [Test] public void StarRating_TwoStars_Boundaries()
         {
-            Assert.AreEqual(2, StarRating.Calculate(2, 2, 60f, 150f, 100f), "mood exactly 60 is enough even when slow");
-            Assert.AreEqual(2, StarRating.Calculate(2, 2, 10f, 100f, 100f), "time exactly at the limit is enough even when unhappy");
-            Assert.AreEqual(1, StarRating.Calculate(2, 2, 59.9f, 100.5f, 100f), "mood just below 60 AND just over the limit");
-            Assert.AreEqual(2, StarRating.Calculate(2, 2, 70f, 100f, 100f));
+            Assert.AreEqual(2, StarRating.Calculate(2, 2, 60f, 150f, 100f), "mood exactly 60");
+            Assert.AreEqual(1, StarRating.Calculate(2, 2, 59.9f, 1f, 100f), "mood just below 60");
         }
 
         [Test] public void StarRating_OneStar_AllDeliveredOnly_AndZeroWhenFailed()
@@ -92,15 +91,10 @@ namespace RealDrive.Tests
             Assert.AreEqual(0, StarRating.Calculate(0, 0, 100f, 1f, 100f), "no passengers is no result");
         }
 
-        [Test] public void StarRating_For_UsesTheTimeLimitFromLevelInfo()
+        [Test] public void StarRating_For_FollowsTheMood()
         {
-            float limit = LevelInfoCatalog.Get(10).timeLimitSeconds;   // 845 (PROMPT_35 mission rebalance)
-            Assert.AreEqual(3, StarRating.For(new LevelResult { levelNumber = 10, passengersDelivered = 3, passengersTotal = 3, moodPercent = 90f, timeSeconds = limit * 0.7f }));
-            Assert.AreEqual(2, StarRating.For(new LevelResult { levelNumber = 10, passengersDelivered = 3, passengersTotal = 3, moodPercent = 90f, timeSeconds = limit * 0.71f }));
-            Assert.AreEqual(1, StarRating.For(new LevelResult { levelNumber = 10, passengersDelivered = 3, passengersTotal = 3, moodPercent = 30f, timeSeconds = limit + 1f }));
-            float other = LevelInfoCatalog.Get(2).timeLimitSeconds;     // a different level has a different limit
-            Assert.AreNotEqual(limit, other);
-            Assert.AreEqual(3, StarRating.For(new LevelResult { levelNumber = 2, passengersDelivered = 1, passengersTotal = 1, moodPercent = 90f, timeSeconds = other * 0.7f }));
+            Assert.AreEqual(3, StarRating.For(new LevelResult { levelNumber = 10, passengersDelivered = 3, passengersTotal = 3, moodPercent = 90f, timeSeconds = 800f }));
+            Assert.AreEqual(1, StarRating.For(new LevelResult { levelNumber = 2, passengersDelivered = 1, passengersTotal = 1, moodPercent = 30f, timeSeconds = 10f }));
         }
 
         // ------------------------------------------------------------------ LevelResultFlow
@@ -286,7 +280,7 @@ namespace RealDrive.Tests
             Assert.AreEqual("3 / 3", s.passengersValue.text); Assert.AreEqual("2:41", s.timeValue.text); Assert.AreEqual("92%", s.moodValue.text); Assert.AreEqual("+450", s.coinsValue.text);
             StringAssert.Contains("LEVEL COMPLETE", s.bannerText.text);
             Assert.IsNotNull(s.coinIcon.sprite, "coin icon next to the value"); Assert.AreEqual(IconLibrary.Get(IconId.Coin), s.coinIcon.sprite);
-            Assert.AreEqual(IconLibrary.Get(IconId.VideoCoins), s.doubleButton.icon.sprite, "the DOUBLE REWARD icon");
+            Assert.AreEqual(SlantArt.Need().iconAdVideo, s.doubleButton.icon.sprite, "the DOUBLE REWARD icon");
             var one = Make(new FakeLoader(), R(1, 1, 1, 65f, 40.4f, 150)); one.FinishAnimations(); Assert.AreEqual("1 / 1", one.passengersValue.text); Assert.AreEqual("1:05", one.timeValue.text); Assert.AreEqual("40%", one.moodValue.text);
         }
 
@@ -323,13 +317,13 @@ namespace RealDrive.Tests
 
         [Test] public void Stars_EarnedAreGoldWithGlow_UnearnedAreDark()
         {
-            var art = LevelCompleteArt.Load();
+            var art = SlantArt.Need();
             var s3 = Make(new FakeLoader(), Three());
-            for (int i = 0; i < 3; i++) { Assert.AreEqual(art.starOn, s3.stars[i].sprite); Assert.IsTrue(s3.starGlows[i].gameObject.activeSelf); }
+            for (int i = 0; i < 3; i++) { Assert.AreEqual(art.resultStarOn, s3.stars[i].sprite); Assert.IsTrue(s3.starGlows[i].gameObject.activeSelf); }
             var s1 = Make(new FakeLoader(), One());
-            Assert.AreEqual(art.starOn, s1.stars[0].sprite); Assert.AreEqual(art.starOff, s1.stars[1].sprite); Assert.AreEqual(art.starOff, s1.stars[2].sprite);
+            Assert.AreEqual(art.resultStarOn, s1.stars[0].sprite); Assert.AreEqual(art.resultStarOff, s1.stars[1].sprite); Assert.AreEqual(art.resultStarOff, s1.stars[2].sprite);
             Assert.IsTrue(s1.starGlows[0].gameObject.activeSelf); Assert.IsFalse(s1.starGlows[1].gameObject.activeSelf); Assert.IsFalse(s1.starGlows[2].gameObject.activeSelf);
-            Assert.AreNotEqual(art.starOn, art.starOff);
+            Assert.AreNotEqual(art.resultStarOn, art.resultStarOff);
         }
 
         [Test] public void Sparkle_PlaysShortlyAfterEachStarPop()
@@ -361,19 +355,15 @@ namespace RealDrive.Tests
         // ------------------------------------------------------------------ layout
         [Test] public void Geometry_OnTheReferenceLayout()
         {
-            var s = Make(new FakeLoader(), Three());
+            var s = Make(new FakeLoader(), Three()); s.FinishAnimations();
             Assert.AreEqual(1f, s.fit.Scale, 0.001f);
             var c = WorldRect(s.content);
-            var panel = WorldRect(s.panel.rectTransform); Assert.AreEqual(40f, panel.xMin - c.xMin, 0.5f); Assert.AreEqual(80f, c.yMax - panel.yMax, 0.5f); Assert.AreEqual(800f, panel.width, 0.5f); Assert.AreEqual(780f, panel.height, 0.5f);
-            var ban = WorldRect(s.banner.rectTransform); Assert.AreEqual(160f, ban.xMin - c.xMin, 0.5f); Assert.AreEqual(46f, c.yMax - ban.yMax, 0.5f); Assert.AreEqual(560f, ban.width, 0.5f); Assert.AreEqual(100f, ban.height, 0.5f);
-            Assert.Greater(ban.yMax, panel.yMax, "banner starts above the panel"); Assert.Less(ban.yMin, panel.yMax, "and reaches into it: it overlaps the top edge");
-            Assert.AreEqual(new Vector2(170, 170), s.stars[0].rectTransform.sizeDelta); Assert.AreEqual(new Vector2(210, 210), s.stars[1].rectTransform.sizeDelta); Assert.AreEqual(new Vector2(170, 170), s.stars[2].rectTransform.sizeDelta);
-            Assert.AreEqual(8f, s.stars[0].rectTransform.localEulerAngles.z, 0.01f); Assert.AreEqual(352f, s.stars[2].rectTransform.localEulerAngles.z, 0.01f); Assert.AreEqual(0f, s.stars[1].rectTransform.localEulerAngles.z, 0.01f);
-            Assert.Greater(WorldRect(s.stars[0].rectTransform).center.y, WorldRect(s.stars[1].rectTransform).center.y - 1000f);
+            Assert.AreEqual(new Vector2(138, 138), s.stars[0].rectTransform.sizeDelta); Assert.AreEqual(new Vector2(181, 181), s.stars[1].rectTransform.sizeDelta); Assert.AreEqual(new Vector2(138, 138), s.stars[2].rectTransform.sizeDelta);
+            foreach (var st in s.stars) Assert.AreEqual(0f, st.rectTransform.localEulerAngles.z, 0.01f, "upright when the pop is over");
             Assert.Less(c.yMax - WorldRect(s.stars[1].rectTransform).center.y, c.yMax - WorldRect(s.stars[0].rectTransform).center.y, "the centre star sits higher");
-            for (int i = 0; i < 4; i++) { var row = WorldRect((RectTransform)s.coinsValue.transform.parent.parent.Find("Row" + i)); Assert.AreEqual(660f, row.width, 0.5f); Assert.AreEqual(56f, row.height, 0.5f); Assert.AreEqual(410f + 66f * i, c.yMax - row.yMax, 0.5f); }
-            Assert.AreEqual(new Vector2(150, 100), ((RectTransform)s.homeButton.transform).sizeDelta); Assert.AreEqual(new Vector2(150, 100), ((RectTransform)s.retryButton.transform).sizeDelta); Assert.AreEqual(new Vector2(370, 100), ((RectTransform)s.nextButton.transform).sizeDelta);
-            Assert.AreEqual(ButtonVariant.Green, s.nextButton.Variant); Assert.AreEqual(ButtonVariant.Yellow, s.doubleButton.Variant);
+            for (int i = 0; i < 4; i++) { var row = WorldRect((RectTransform)s.coinsValue.transform.parent.parent.Find("Row" + i)); Assert.AreEqual(650f, row.width, 0.5f); Assert.AreEqual(75f, row.height, 0.5f); Assert.AreEqual(150f, row.xMin - c.xMin, 0.5f); Assert.AreEqual(337.5f + 85f * i, c.yMax - row.yMax, 0.5f); }
+            Assert.AreEqual(new Vector2(150, 105), ((RectTransform)s.homeButton.transform).sizeDelta); Assert.AreEqual(new Vector2(150, 105), ((RectTransform)s.retryButton.transform).sizeDelta); Assert.AreEqual(new Vector2(310, 105), ((RectTransform)s.nextButton.transform).sizeDelta);
+            var art = SlantArt.Need(); Assert.AreSame(art.greenButton, s.nextButton.GetComponent<Image>().sprite); Assert.AreSame(art.gold, s.doubleButton.GetComponent<Image>().sprite);
             var ad = WorldRect(s.adSlot.Rect); Assert.AreEqual(970f, ad.xMin - c.xMin, 0.5f); Assert.AreEqual(125f, c.yMax - ad.yMax, 0.5f);
         }
 
@@ -382,14 +372,14 @@ namespace RealDrive.Tests
             foreach (var (w, h) in new[] { (1920f, 1080f), (2400f, 1080f) })
             {
                 var loader = new FakeLoader(); var s = Make(loader, Three(), new EditorFakeRewardedAdService(), out _, w, h);
-                var panel = WorldRect(s.panel.rectTransform);
+                var dbl = WorldRect((RectTransform)s.doubleButton.transform);
                 foreach (var b in new[] { s.homeButton, s.retryButton, s.nextButton })
                 {
                     var r = WorldRect((RectTransform)b.transform);
-                    Assert.Less(r.yMax, panel.yMin + 0.5f, "buttons are under the panel"); Assert.GreaterOrEqual(r.height / s.fit.Scale, 100f - 0.5f); Assert.GreaterOrEqual(r.yMin, -h / 2f - 0.01f, "on screen");
+                    Assert.Less(r.yMax, dbl.yMin, "the bottom row is under DOUBLE REWARD"); Assert.GreaterOrEqual(r.height / s.fit.Scale, 100f - 0.5f); Assert.GreaterOrEqual(r.yMin, -h / 2f - 0.01f, "on screen");
                 }
                 Assert.IsFalse(WorldRect((RectTransform)s.homeButton.transform).Overlaps(WorldRect((RectTransform)s.retryButton.transform))); Assert.IsFalse(WorldRect((RectTransform)s.retryButton.transform).Overlaps(WorldRect((RectTransform)s.nextButton.transform)));
-                var dbl = WorldRect((RectTransform)s.doubleButton.transform); Assert.IsTrue(panel.Contains(new Vector2(dbl.xMin, dbl.yMin)) && panel.Contains(new Vector2(dbl.xMax, dbl.yMax)), "DOUBLE REWARD sits inside the panel");
+                Assert.Less(dbl.yMax, WorldRect((RectTransform)s.coinsValue.transform.parent).yMin, "DOUBLE REWARD is under the statistics");
                 UnityEngine.Object.DestroyImmediate(s.transform.root.gameObject);
             }
         }
@@ -405,7 +395,7 @@ namespace RealDrive.Tests
                 var buttons = new List<RectTransform> { (RectTransform)s.homeButton.transform, (RectTransform)s.retryButton.transform, (RectTransform)s.nextButton.transform, (RectTransform)s.doubleButton.transform };
                 float gap = AdGap.Nearest(ad, buttons, s.fit.Scale);
                 Assert.GreaterOrEqual(gap, AdSlot.MinButtonGapMedium, $"gap {gap} between the ad and the nearest button at {w}x{h}");
-                Assert.IsFalse(ad.Overlaps(WorldRect(s.panel.rectTransform)), "the ad does not cover the panel");
+                Assert.IsFalse(ad.Overlaps(WorldRect((RectTransform)s.coinsValue.transform.parent)), "the ad does not cover the statistics");
                 var screen = new Rect(-w / 2f, -h / 2f, w, h); Assert.IsTrue(screen.Contains(new Vector2(ad.xMin, ad.yMin)) && screen.Contains(new Vector2(ad.xMax, ad.yMax)), "on screen");
                 UnityEngine.Object.DestroyImmediate(s.transform.root.gameObject);
             }
@@ -422,11 +412,11 @@ namespace RealDrive.Tests
             finally { t.shimmerEnabled = was; }
         }
 
-        [Test] public void OneCanvas_NoLayoutGroups_UsesLevelCompleteBackground_WithTheDefaultOverlay()
+        [Test] public void OneCanvas_NoLayoutGroups_UsesLevelCompleteBackground_WithoutTheOldOverlay()
         {
             var s = Make(new FakeLoader(), Three());
             Assert.AreEqual(0, s.GetComponentsInChildren<Canvas>(true).Length, "no extra canvas inside the screen"); Assert.AreEqual(0, s.GetComponentsInChildren<UnityEngine.UI.LayoutGroup>(true).Length);
-            Assert.IsNotNull(s.Background); Assert.AreEqual(BackgroundId.LevelComplete, s.Background.id); Assert.AreEqual(UIBackground.DefaultOverlayAlpha, s.Background.overlayAlpha, 0.001f);
+            Assert.IsNotNull(s.Background); Assert.AreEqual(BackgroundId.LevelComplete, s.Background.id); Assert.AreEqual(0f, s.Background.overlayAlpha, 0.001f, "the shade on the left replaces it");
         }
 
         [Test] public void NoTextRaycasts_AndOnlyTheButtonsTakeClicks()

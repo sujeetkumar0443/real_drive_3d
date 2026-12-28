@@ -51,12 +51,12 @@ namespace RealDrive.Tests
         [Test] public void ApprovedRectangles()
         {
             void Is(Rect r, float x, float y, float w, float h) => Assert.AreEqual(new Rect(x, y, w, h), r);
-            Is(HudLayout.Camera, 46, 134, 100, 100); Is(HudLayout.Lights, 46, 246, 100, 100); Is(HudLayout.Horn, 46, 358, 100, 100); Is(HudLayout.Handbrake, 46, 470, 100, 100); Is(HudLayout.Passenger, 170, 128, 380, 164);
+            Is(HudLayout.Camera, 38, 142, 116, 116); Is(HudLayout.Lights, 38, 258, 116, 116); Is(HudLayout.Horn, 38, 374, 116, 116); Is(HudLayout.Handbrake, 38, 490, 116, 116); Is(HudLayout.Passenger, 170, 128, 380, 164);   // PROMPT_78
             Is(HudLayout.WheelTouch, 38, 628, 440, 440); Assert.AreEqual(new Vector2(258, 848), HudLayout.WheelTouch.center); Assert.AreEqual(400f, HudLayout.WheelSize);
             Assert.AreEqual(new Vector2(960, 962), HudLayout.SpeedCentre); Assert.AreEqual(960f, HudLayout.SpeedArc.center.x); Assert.AreEqual(960f, HudLayout.SpeedDigits.center.x); Assert.AreEqual(94f, HudLayout.SpeedDigits.height);   // PROMPT_64
-            Is(HudLayout.IndicatorLeft, 756, 946, 92, 92); Is(HudLayout.IndicatorRight, 1072, 946, 92, 92); Is(HudLayout.Recalibrate, 650, 946, 92, 92); Is(HudLayout.TiltBar, 860, 763, 200, 22);
-            Is(HudLayout.Pause, 48, 22, 96, 96); Is(HudLayout.Coins, 164, 38, 230, 64); Is(HudLayout.Timer, 410, 38, 222, 64); Is(HudLayout.Mission, 660, 18, 600, 84); Is(HudLayout.Minimap, 1508, 2, 376, 304);
-            Is(HudLayout.SteerLeft, 48, 874, 176, 176); Is(HudLayout.SteerRight, 244, 874, 176, 176); Is(HudLayout.Brake, 1398, 850, 200, 200); Is(HudLayout.Accelerator, 1622, 826, 250, 224);
+            Is(HudLayout.IndicatorLeft, 722, 920, 128, 128); Is(HudLayout.IndicatorRight, 1070, 920, 128, 128); Is(HudLayout.Recalibrate, 604, 938, 92, 92); Is(HudLayout.TiltBar, 860, 763, 200, 22);
+            Is(HudLayout.Pause, 38, 18, 116, 116); Is(HudLayout.Coins, 172, 38, 230, 64); Is(HudLayout.Timer, 410, 38, 222, 64); Is(HudLayout.Mission, 660, 18, 600, 84); Is(HudLayout.Minimap, 1508, 2, 376, 304);
+            Is(HudLayout.SteerLeft, 48, 874, 176, 176); Is(HudLayout.SteerRight, 244, 874, 176, 176); Is(HudLayout.Brake, 1420, 838, 190, 216); Is(HudLayout.Accelerator, 1716, 772, 79, 284);
         }
 
         [Test] public void NothingOverlaps_NothingLeavesTheSafeArea_OnEveryScreenShape()
@@ -83,7 +83,13 @@ namespace RealDrive.Tests
 
         [Test] public void EveryTouchAreaIsAtLeast92()
         {
-            var hud = MakeHud(); foreach (var r in Pads(hud).Select(p => World(p)).Append(World(hud.wheelPad))) { Assert.GreaterOrEqual(r.width, 91.9f); Assert.GreaterOrEqual(r.height, 91.9f); }
+            // PROMPT_78: the gas pedal picture is narrow; its touch area is the picture plus the raycast padding
+            var hud = MakeHud();
+            foreach (var p in Pads(hud).Cast<Component>().Append(hud.wheelPad))
+            {
+                var r = World(p); var g = p is HudPad pad && pad.face != null ? pad.face.raycastPadding : Vector4.zero;
+                Assert.GreaterOrEqual(r.width - g.x - g.z, 91.9f, p.name); Assert.GreaterOrEqual(r.height - g.y - g.w, 91.9f, p.name);
+            }
         }
 
         [Test] public void LeftColumn_IsTheSameInEveryModeAndScheme_AndTheRightSideIsEmpty()

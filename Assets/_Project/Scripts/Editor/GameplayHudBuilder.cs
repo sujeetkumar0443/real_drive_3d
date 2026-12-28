@@ -148,6 +148,14 @@ namespace RealDrive.EditorTools
         {
             string from = $"{KitDir}/{file}.png"; if (!File.Exists(from)) return AssetDatabase.LoadAssetAtPath<Sprite>($"{ArtDir}/{name}.png"); return Save(name, HudPaint.Scaled(ReadPng(from), w, h), 1024, Vector4.zero);
         }
+        static Sprite NewUi(string name) => Save(name, ReadPng($"Documentation/NewUI/{name}.png"), 1024, Vector4.zero);
+        /// <summary>The kit digits with their blue light turned white.</summary>
+        static Texture2D White(Texture2D t)
+        {
+            var px = t.GetPixels32();
+            for (int i = 0; i < px.Length; i++) { byte m = (byte)Mathf.Max(px[i].r, Mathf.Max(px[i].g, px[i].b)); px[i] = new Color32(m, m, m, px[i].a); }
+            t.SetPixels32(px); t.Apply(); return t;
+        }
         static Sprite Small(string name, IconId id, int w, int h) => Save(name, HudPaint.Scaled(ReadPng($"{IconDir}/{IconIds.GameplayFile(id)}.png"), w, h), 128, Vector4.zero);
 
         static GameplayHudArt BuildArt(UITheme theme, IconLibrary lib, System.Text.StringBuilder log)
@@ -164,8 +172,8 @@ namespace RealDrive.EditorTools
             art.moodGloss = Save("hud_mood_gloss", HudPaint.MoodGloss(64, 30), 128, new Vector4(15, 14, 15, 14));
             art.groundRing = Save("hud_ground_ring", HudPaint.GroundRing(256), 256, Vector4.zero);
             art.beam = Save("hud_beam", HudPaint.Beam(128, 256), 256, Vector4.zero);
-            art.distPlate = Save("hud_dist_plate", HudPaint.RoundPlate(64, 14f), 128, new Vector4(20, 20, 20, 20));
-            art.distRing = Save("hud_dist_ring", HudPaint.RoundPlateRing(64, 14f, 3.5f), 128, new Vector4(20, 20, 20, 20));
+            art.distPlate = Save("hud_dist_plate", ReadPng("Documentation/NewUI/hud_dist_plate.png"), 512, Vector4.zero);
+            art.distRing = Save("hud_dist_ring", ReadPng("Documentation/NewUI/hud_dist_ring.png"), 512, Vector4.zero);
             art.zoneDisc = Save("hud_zone_disc", HudPaint.ZoneDisc(198), 256, Vector4.zero);
             art.zoneRing = Save("hud_zone_ring", HudPaint.ZoneRing(198), 256, Vector4.zero);
             art.zonePerson = Save("hud_zone_person", HudPaint.Person(128), 128, Vector4.zero);
@@ -178,12 +186,17 @@ namespace RealDrive.EditorTools
             art.wheel = ImportWheel();
             art.horn = lib.Sprite(IconId.Horn);                  // icon_horn.png when it exists (the HUD switches to it by itself)
             // PROMPT_64: map box (1.5 x screen size for the frame, 2 x for the small parts) and digital speedometer
-            art.mapFrame = Kit("hud_map_frame", "map_frame", 564, 456); art.mapPlate = Kit("hud_map_plate", "map_plate", 416, 116); art.turnRight = Kit("hud_turn_right", "turn_right", 72, 72); art.turnStraight = Kit("hud_turn_straight", "turn_straight", 72, 72);
+            art.mapFrame = Save("hud_map_frame", ReadPng("Documentation/NewUI/hud_map_frame.png"), 1024, Vector4.zero); art.mapPlate = Save("hud_map_plate", ReadPng("Documentation/NewUI/hud_map_plate.png"), 1024, Vector4.zero); art.turnRight = Save("hud_turn_right", ReadPng("Documentation/NewUI/hud_turn_right.png"), 128, Vector4.zero); art.turnStraight = Save("hud_turn_straight", ReadPng("Documentation/NewUI/hud_turn_straight.png"), 128, Vector4.zero);
             art.mapCar = Kit("hud_map_car", "map_car_arrow", 144, 112); art.compassDisc = Kit("hud_compass_disc", "compass_disc", 96, 96); art.compassNeedle = Kit("hud_compass_needle", "compass_needle", 96, 96);
             art.mapPinPickup = Small("hud_map_pin_pickup", IconId.PinPickup, 84, 124); art.mapPinDropoff = Small("hud_map_pin_dropoff", IconId.PinDropoff, 84, 124);
             art.mapPlaces = new Sprite[(int)MapPlaceKind.Count]; for (int i = 0; i < art.mapPlaces.Length; i++) art.mapPlaces[i] = Save("hud_map_place_" + ((MapPlaceKind)i).ToString().ToLowerInvariant(), HudPaint.PlaceIcon(60, (MapPlaceKind)i), 128, Vector4.zero);
-            var digits = Path.Combine(KitDir, "digits_0_9.png"); if (File.Exists(digits)) art.speedDigits = Save("hud_speed_digits", HudPaint.Digits(ReadPng(digits)), 1024, Vector4.zero);
-            art.speedBlock = Save("hud_speed_block", HudPaint.SpeedBlock(56, 64), 128, Vector4.zero); art.speedShade = Save("hud_speed_shade", HudPaint.SpeedShade(132, 88), 256, Vector4.zero); art.gearBox = Save("hud_gear_box", HudPaint.GearBox(72, 68), 128, Vector4.zero);
+            var digits = Path.Combine(KitDir, "digits_0_9.png"); if (File.Exists(digits)) art.speedDigits = Save("hud_speed_digits", White(HudPaint.Digits(ReadPng(digits))), 1024, Vector4.zero);
+            art.speedBlock = Save("hud_speed_block", HudPaint.SpeedBlock(56, 64), 128, Vector4.zero); art.speedShade = NewUi("hud_speed_dome"); art.gearBox = Save("hud_gear_box", HudPaint.GearBox(72, 68), 128, Vector4.zero);
+            // PROMPT_78: the approved round buttons, pedals, symbols and dark panels
+            art.roundButton = NewUi("hud_button"); art.pedalBrake = NewUi("hud_pedal_brake"); art.pedalGas = NewUi("hud_pedal_gas");
+            art.symPause = NewUi("hud_sym_pause"); art.symCam = NewUi("hud_sym_cam"); art.symLight = NewUi("hud_sym_light"); art.symHorn = NewUi("hud_sym_horn"); art.symBrk = NewUi("hud_sym_brk"); art.symLeft = NewUi("hud_sym_left"); art.symRight = NewUi("hud_sym_right");
+            art.panelCoins = NewUi("hud_panel_coins"); art.panelTimer = NewUi("hud_panel_timer"); art.panelCard = NewUi("hud_panel_card"); art.panelBanner = NewUi("hud_panel_banner");
+            art.buttonGlow = NewUi("hud_glow"); art.shadeCorner = NewUi("hud_shade_corner"); art.shadeBottom = NewUi("hud_shade_bottom");
             var pages = AtlasPages(theme, lib, art); art.atlas = HudAtlasBuilder.Build(pages, log); log.AppendLine(HudAtlasBuilder.Check(pages, art.atlas));
             EditorUtility.SetDirty(art); EditorUtility.SetDirty(lib);
             log.AppendLine("hud art painted: pad, pad_big, shadow, ring, pill, bar fill, ground ring, beam, horn placeholder");
@@ -194,10 +207,11 @@ namespace RealDrive.EditorTools
         static Sprite[][] AtlasPages(UITheme theme, IconLibrary lib, GameplayHudArt art)
         {
             Sprite[] Icons(params IconId[] ids) => Array.ConvertAll(ids, lib.Sprite);
-            var page0 = new System.Collections.Generic.List<Sprite>(Icons(IconId.Pause, IconId.Coin, IconId.RouteArrow, IconId.CameraSwitch, IconId.Headlights, IconId.IndicatorLeft, IconId.IndicatorRight, IconId.Handbrake, IconId.Brake, IconId.Accelerator));
+            var page0 = new System.Collections.Generic.List<Sprite>(Icons(IconId.Coin, IconId.RouteArrow));   // PROMPT_78 replaced the other button icons (NewArt)
             page0.AddRange(new[] { art.pad, art.padBig, art.padShadow, art.padRing, art.pillDark, art.moodTrack, art.moodFill, art.moodGloss, art.tiltIcon, art.HornSprite, theme.coinPill, theme.panel, theme.circle, theme.blue_.normal });
             page0.AddRange(new[] { art.distPlate, art.distRing, art.zoneDisc, art.zoneRing, art.zonePerson, art.zoneFlag, art.zonePlate, art.zonePlateRing });
-            var page2 = new System.Collections.Generic.List<Sprite> { art.mapFrame, art.mapPlate, art.turnRight, art.turnStraight, art.mapCar, art.compassDisc, art.compassNeedle, art.mapPinPickup, art.mapPinDropoff, art.speedDigits, art.speedBlock, art.speedShade, art.gearBox }; page2.AddRange(art.mapPlaces);
+            var page2 = new System.Collections.Generic.List<Sprite> { art.mapFrame, art.mapPlate, art.turnRight, art.turnStraight, art.mapCar, art.compassDisc, art.compassNeedle, art.mapPinPickup, art.mapPinDropoff, art.speedDigits, art.speedBlock, art.gearBox }; page2.AddRange(art.mapPlaces);
+            page0.AddRange(art.NewArt); page0.Add(art.speedShade);
             return new[] { page0.ToArray(), Icons(IconId.Stopwatch, IconId.Star, IconId.MoodHappy, IconId.MoodNeutral, IconId.MoodAngry, IconId.SteerLeft, IconId.SteerRight), page2.ToArray() };
         }
 

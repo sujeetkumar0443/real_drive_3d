@@ -35,13 +35,16 @@ namespace RealDrive.UI
     /// </summary>
     public sealed class HudPad : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
     {
-        public const float PressedScale = 0.94f;
+        public const float PressedScale = 0.95f;
         public static readonly Color NormalTint = new Color(0.88f, 0.88f, 0.88f, 1f), PressedTint = Color.white;   // UI colours cannot exceed 1: the idle face is a little dimmer, pressed = full brightness
 
         public readonly PadPointers pointers = new PadPointers();
         public Image face;                 // the glass pad
         public Image glow;                 // optional border glow (headlights / indicators on)
         public RectTransform visual;       // what scales when pressed (the pad itself by default)
+        public Image symbol;               // PROMPT_78: faded while an on/off button is off
+        public bool glowWhileHeld;         // hand brake: lit while it is held
+        public const float OffAlpha = 0.6f;
         [Tooltip("Tap pads fire Tapped when pressed (the pressed look still follows the finger).")] public bool tap;
         public event System.Action Tapped;
         public event System.Action<bool> HeldChanged;
@@ -67,11 +70,19 @@ namespace RealDrive.UI
             if (visual == null) visual = (RectTransform)transform;
             visual.localScale = now ? new Vector3(PressedScale, PressedScale, 1f) : Vector3.one;
             if (face != null) face.color = now ? PressedTint : NormalTint;
+            if (glowWhileHeld) SetOn(now);
             HeldChanged?.Invoke(now);
+        }
+
+        /// <summary>Headlights / hand brake: glow and full symbol when on, symbol at 60% when off.</summary>
+        public void SetOn(bool on)
+        {
+            SetGlow(on);
+            if (symbol != null) { var c = symbol.color; float a = on ? 1f : OffAlpha; if (c.a != a) { c.a = a; symbol.color = c; } }
         }
 
         public void SetGlow(bool on) { if (glow != null && glow.gameObject.activeSelf != on) glow.gameObject.SetActive(on); }
 
-        void OnDisable() { pointers.Clear(); _pressed = false; if (visual != null) visual.localScale = Vector3.one; if (face != null) face.color = NormalTint; }
+        void OnDisable() { pointers.Clear(); _pressed = false; if (visual != null) visual.localScale = Vector3.one; if (face != null) face.color = NormalTint; if (glowWhileHeld) SetOn(false); }
     }
 }

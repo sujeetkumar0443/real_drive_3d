@@ -17,7 +17,7 @@ namespace RealDrive.EditorTools
     /// listed in Logs/traffic_cars.txt. Menu: Real Drive > Traffic > Build car prefabs. Poll flag: Logs/rd_traffic_cars.flag (optional first word "inspect").
     /// </summary>
     [InitializeOnLoad]
-    public static class TrafficCarBuilder
+    public static partial class TrafficCarBuilder
     {
         public const string SourceDir = "Assets/_Project/Art/TrafficCars";
         public const string PrefabDir = "Assets/_Project/Prefabs/Traffic";

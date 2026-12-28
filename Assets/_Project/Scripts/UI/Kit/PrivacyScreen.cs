@@ -9,11 +9,11 @@ namespace RealDrive.UI
 {
     /// <summary>
     /// PROMPT_69: the PRIVACY POLICY popup of the first start, in its own small scene between Loading and the first screen, so nothing of the next screen exists behind it.
-    /// ACCEPT saves and goes on, CLOSE and Android Back close the game and save nothing, READ PRIVACY POLICY opens the page in the browser. Approved picture: Documentation/Art69/privacy_popup.jpg (1920x1080); all positions are measured there.
+    /// ACCEPT saves and goes on, CLOSE and Android Back close the game and save nothing, READ PRIVACY POLICY opens the page in the browser. Look and places: layout_10 (PROMPT_76).
     /// </summary>
     public sealed class PrivacyScreen : UIScreen
     {
-        public const string Title = "PRIVACY POLICY", Welcome = "WELCOME TO REAL DRIVE 3D!", Link = "READ PRIVACY POLICY", NoInternet = "NO INTERNET CONNECTION",
+        public const string Title = "PRIVACY POLICY", Welcome = "WELCOME TO OPEN CITY TAXI!", Link = "READ PRIVACY POLICY", NoInternet = "NO INTERNET CONNECTION",
             Body = "PLEASE READ OUR PRIVACY POLICY BEFORE YOU START.\nTHE ADS AND ANALYTICS SERVICES IN THIS GAME\nMAY COLLECT DEVICE DATA, SUCH AS YOUR ADVERTISING ID.";
         /// <summary>The block that must fit: panel and title plate with a little air. Smaller than 1920x1080, so the popup keeps its size on 4:3 tablets too.</summary>
         public static readonly Vector2 Block = new Vector2(1160f, 850f);
@@ -34,47 +34,45 @@ namespace RealDrive.UI
         /// <summary>ACCEPT was pressed and the next screen is loading.</summary>
         public bool Leaving => _leaving;
 
-        /// <param name="edge">Font material with the dark edge of the approved picture (made by the editor builder and saved in the prefab); null = the plain font.</param>
-        public static PrivacyScreen Build(UITheme t, Transform parent, Material edge = null)
+        public static PrivacyScreen Build(UITheme t, Transform parent)
         {
+            var art = SlantArt.Need();
             var root = UiFactory.CreateRect("PrivacyScreen", parent); UiFactory.Stretch(root);
             root.gameObject.AddComponent<CanvasGroup>();
             var s = root.gameObject.AddComponent<PrivacyScreen>();
+            var fx = root.gameObject.AddComponent<SlantFx>();
             var bg = UIBackground.Build(root, BackgroundId.SharedRoad, t.backgroundGradient); bg.Overlay.color = Dark; bg.overlayAlpha = Dark.a; s.BindBackground(bg);
+            bg.gameObject.AddComponent<SlantZoom>().background = bg;
             var safe = UiFactory.CreateRect("SafeArea", root); UiFactory.Stretch(safe); safe.gameObject.AddComponent<SafeAreaFitter>();
             var layout = UiFactory.CreateRect("Layout", safe); UiFactory.Stretch(layout); s.fit = layout.gameObject.AddComponent<DesignFit>(); s.fit.design = Block;
 
             var mid = new Vector2(0.5f, 0.5f);
             s.popup = UiFactory.CreateRect("Popup", layout); UiFactory.Place(s.popup, mid, mid, Vector2.zero, Block); s.fit.targets = new[] { s.popup };
-            void At(Component c, float x, float y, float w, float h) => UiFactory.Place((RectTransform)c.transform, mid, mid, new Vector2(x - 960f, 540f - y), new Vector2(w, h));   // centre in the picture, y down
+            var box = SlantDialog.Box(art, "Panel", s.popup, Vector2.zero, new Vector2(860f, 664f) * SlantKit.U).rectTransform;
 
-            At(KitFactory.Panel(t, "Panel", s.popup, new Vector2(1118f, 728f)), 960f, 555f, 1118f, 728f);
-            At(KitFactory.Banner(t, "TitlePlate", s.popup, new Vector2(698f, 112f)), 960f, 194f, 698f, 112f);
-            s.titleText = KitFactory.Text(t, "Title", s.popup, Title, 51, TextAlignmentOptions.Center, true); At(s.titleText, 960f, 192f, 600f, 80f);
-            s.shield = UiFactory.CreateImage("Shield", s.popup, Color.white); s.shield.sprite = IconLibrary.Get(IconId.Shield); s.shield.preserveAspect = true; s.shield.raycastTarget = false; At(s.shield, 960f, 365f, 151f, 151f);
-            s.welcomeText = KitFactory.Text(t, "Welcome", s.popup, Welcome, 44, TextAlignmentOptions.Center, true); At(s.welcomeText, 960f, 490f, 1000f, 64f);
-            s.bodyText = KitFactory.Text(t, "Body", s.popup, Body, 27, TextAlignmentOptions.Center, false, new Color(0.72f, 0.82f, 0.98f)); s.bodyText.fontStyle = FontStyles.UpperCase; s.bodyText.lineSpacing = 35f; At(s.bodyText, 960f, 594f, 1040f, 130f);
+            s.titleText = SlantDialog.Title(art, box, Title, 30f, 28f, 800f, 72f, 64f);
+            s.shield = SlantKit.Icon("Shield", box, art.iconShield, 382f, 118f, 96f, 106f);
+            s.welcomeText = SlantDialog.Line(art, "Welcome", box, Welcome, 30f, 248f, 800f, 50f, 40f, Color.white, 1f);
+            s.bodyText = SlantDialog.Line(art, "Body", box, Body, 30f, 318f, 800f, 128f, 26f, SlantDialog.Pale, 1f);
+            s.bodyText.enableAutoSizing = false; s.bodyText.lineSpacing = 34f;
 
-            var hit = UiFactory.CreateImage("ReadPolicy", s.popup, new Color(0f, 0f, 0f, 0f)); hit.raycastTarget = true; At(hit, 960f, 703f, LinkSize.x, LinkSize.y);
+            var hit = UiFactory.CreateImage("ReadPolicy", box, new Color(0f, 0f, 0f, 0f)); hit.raycastTarget = true;
+            UiFactory.Place(hit.rectTransform, new Vector2(0f, 1f), mid, new Vector2(430f, -487f) * SlantKit.U, LinkSize);
             s.linkButton = hit.gameObject.AddComponent<Button>(); s.linkButton.targetGraphic = hit; s.linkButton.transition = Selectable.Transition.None;
-            s.linkText = KitFactory.Text(t, "LinkText", hit.transform, Link, 30, TextAlignmentOptions.Center, true, t.cyan); UiFactory.Place(s.linkText.rectTransform, mid, mid, new Vector2(0f, 5f), new Vector2(460f, 44f));
-            var line = UiFactory.CreateImage("Underline", hit.transform, t.cyan); line.raycastTarget = false; UiFactory.Place(line.rectTransform, mid, mid, new Vector2(0f, -13f), new Vector2(349f, 3f));
+            s.linkText = SlantKit.Text(art, "LinkText", hit.transform, Link, SlantWeight.Bold, 28f, SlantKit.Gold, TextAlignmentOptions.Center, 2f); UiFactory.Place(s.linkText.rectTransform, mid, mid, new Vector2(0f, 4f), new Vector2(460f, 44f));
+            var line = SlantKit.Pic("Underline", hit.transform, null, SlantKit.Gold); UiFactory.Place(line.rectTransform, mid, mid, new Vector2(0f, -18f), new Vector2(312f, 3f));
 
-            s.closeButton = KitFactory.Button(t, "Close", s.popup, "CLOSE", ButtonVariant.Red, new Vector2(358f, 112f), UiIcon.Close, null, false); At(s.closeButton, 660f, 818f, 358f, 112f); Face(s.closeButton, -73f, 28f, 42f, 180f, 39);
-            s.acceptButton = KitFactory.Button(t, "Accept", s.popup, "ACCEPT", ButtonVariant.Green, new Vector2(559f, 112f), UiIcon.Check); At(s.acceptButton, 1160f, 818f, 559f, 112f); Face(s.acceptButton, -101f, 30f, 42f, 260f, 48);
+            s.closeButton = SlantDialog.Button(art, "Close", box, "CLOSE", SlantDialog.Look.Dark, 70f, 548f, 300f, 82f, 42f, art.iconCross);
+            s.acceptButton = SlantDialog.Button(art, "Accept", box, "ACCEPT", SlantDialog.Look.Gold, 400f, 548f, 390f, 82f, 42f, art.iconCheck);
+            SlantDialog.Shine(t, art, s.acceptButton);
 
-            if (edge != null) foreach (var x in new[] { s.titleText, s.welcomeText, s.linkText, s.closeButton.label, s.acceptButton.label }) x.fontSharedMaterial = edge;
+            // the popup rises from below; its buttons take no taps before it is there
+            var rise = SlantPage.Layer("Rise", s.popup); box.SetParent(rise, false);
+            SlantResult.Enter(fx, rise, 0.15f, 0f, -64f);
 
-            s.toast = ToastView.Build(t, layout); UiFactory.Place((RectTransform)s.toast.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(760f, 96f));   // under the buttons, over everything
+            s.toast = ToastView.Build(t, layout); UiFactory.Place((RectTransform)s.toast.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(760f, 76f));   // under the buttons, over everything
+            SlantKit.Finish(fx, 0.3f);
             return s;
-        }
-
-        /// <summary>Icon and label side by side around the middle of the button, as in the picture.</summary>
-        static void Face(UIButton b, float iconX, float labelX, float icon, float width, int size)
-        {
-            var mid = new Vector2(0.5f, 0.5f);
-            UiFactory.Place(b.icon.rectTransform, mid, mid, new Vector2(iconX, 2f), new Vector2(icon, icon)); UiFactory.Place(b.label.rectTransform, mid, mid, new Vector2(labelX, 2f), new Vector2(width, 70f));
-            b.label.enableAutoSizing = false; b.label.fontSize = size;
         }
 
         /// <param name="next">Asked after ACCEPT for the scene to go on with.</param>

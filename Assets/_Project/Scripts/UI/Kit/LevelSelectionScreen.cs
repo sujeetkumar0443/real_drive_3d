@@ -8,30 +8,30 @@ using UnityEngine.UI;
 namespace RealDrive.UI
 {
     /// <summary>
-    /// Flow step 9: SELECT LEVEL. A road with 10 level badges per page (levels 1-10 / 11-20), arrows to change page, an info panel with the selected level and PLAY, the stars and coins pills and one bottom banner ad.
-    /// Everything lives in one 1920x1080 "Content" block that <see cref="DesignFit"/> shrinks on wider phones. Shimmer: only PLAY. One canvas, no layout groups; the road mesh is rebuilt only on a page change.
+    /// Flow step 9: SELECT LEVEL in the slanted night-taxi style (PROMPT_73, Documentation/NewUI/ref_03). A road with 10 hexagon badges per page (levels 1-10 / 11-20), arrows to change page, an info panel with the selected level and PLAY, the stars and coins chips and one bottom banner ad.
+    /// Everything lives in one 1920x1080 "Content" block that <see cref="DesignFit"/> shrinks on wider phones. One canvas, no layout groups.
+    /// Road and panel sit a little higher than in the picture: the panel must end 90 units above the banner (<see cref="AdSlot.MinButtonGap"/>).
     /// </summary>
     public sealed class LevelSelectionScreen : UIScreen
     {
-        public static readonly Vector2 ArrowSize = new Vector2(168f, 76f), ArrowLeftPos = new Vector2(6f, 382f), ArrowRightPos = new Vector2(1746f, 382f);   // back / next plates, 512x232 scaled by height
-        public static readonly Vector2 BackPos = new Vector2(17f, 35f);
-        public static readonly Vector2 PanelPosition = new Vector2(330f, 640f), PanelSize = new Vector2(1260f, 195f), PlaySize = new Vector2(359f, 124f);
-        /// <summary>panel_info has 150 px corners; this scales them down to 58 reference pixels (the gold line then sits about 22 px inside the edge).</summary>
-        public const float PanelPixelsPerUnit = 2.6f;
-        public static readonly Vector2 BannerPosition = new Vector2(475f, 926f);   // room for 960x150 (360 dp); the panel ends at y835 -> 91 px gap (AdSlot.MinButtonGap = 90)
-        public const float PageSeconds = 0.22f, SlidePixels = 70f;
+        /// <summary>Info panel in layout pixels (1536x864).</summary>
+        public static readonly Rect Panel = new Rect(268f, 512.5f, 1000f, 156f);
+        public static readonly Vector2 ArrowSize = new Vector2(70f, 96f);
+        public static readonly Vector2 BannerPosition = new Vector2(475f, 926f);   // room for 960x150 (360 dp); the panel ends at y836 -> 90 px gap (AdSlot.MinButtonGap = 90)
+        public const float PageSeconds = 0.22f, SlidePixels = 70f, PanelSlant = 34f;
 
         public RectTransform content, pageRoot;
         public CanvasGroup pageGroup;
         public LevelRoadGraphic road;
         public LevelBadgeView[] badges = new LevelBadgeView[LevelSelectionFlow.PerPage];
         public UIButton backButton, prevButton, nextButton, playButton;
-        public TextMeshProUGUI titleText, starsText, coinsText, levelText, detailText;
+        public TextMeshProUGUI titleText, starsText, coinsText, levelText, nameText, passengersText, timeText;
         public Image[] bestStars = new Image[3];
         public Image panel;
         public AdSlot bottomBanner;
         public ToastView toast;
         public DesignFit fit;
+        public SlantFx fx;
 
         LevelProgressService _progress; ISceneLoader _loader; ProfileService _profiles; ISaveService _save;
         bool _bound, _wired; float _anim = PageSeconds; int _slideDir;
@@ -43,147 +43,99 @@ namespace RealDrive.UI
         public bool NextVisible => nextButton.gameObject.activeSelf;
         public LevelBadgeView BadgeFor(int level) { int i = level - 1 - Page * LevelSelectionFlow.PerPage; return i >= 0 && i < badges.Length ? badges[i] : null; }
 
-        static readonly Vector2 TL = new Vector2(0f, 1f), TR = new Vector2(1f, 1f), TC = new Vector2(0.5f, 1f), BC = new Vector2(0.5f, 0f), MID = new Vector2(0.5f, 0.5f), LM = new Vector2(0f, 0.5f);
-        static readonly Color Brown = new Color(0.2f, 0.08f, 0f), Gold = new Color(1f, 0.82f, 0.2f);
+        static readonly Vector2 TL = new Vector2(0f, 1f), TR = Vector2.one, TC = new Vector2(0.5f, 1f), BC = new Vector2(0.5f, 0f), MID = new Vector2(0.5f, 0.5f);
 
         public static LevelSelectionScreen Build(UITheme t, Transform parent)
         {
-            var art = LevelArt.Load(); var menu = MenuArt.Load();
-            if (art == null || art.badgeBlue == null || art.panelInfo == null || menu == null) throw new System.InvalidOperationException("LevelArt / MenuArt missing: run Real Drive > UI > Build Level Selection Screen first.");
+            var art = SlantArt.Need();
             var root = UiFactory.CreateRect("LevelSelectionScreen", parent); UiFactory.Stretch(root);
             root.gameObject.AddComponent<CanvasGroup>();
-            var s = root.gameObject.AddComponent<LevelSelectionScreen>();
+            var s = root.gameObject.AddComponent<LevelSelectionScreen>(); s.fx = root.gameObject.AddComponent<SlantFx>();
 
-            var bg = UIBackground.Build(root, BackgroundId.LevelSelect, t.backgroundGradient); bg.overlayAlpha = 0.30f;   // lighter overlay: the city stays visible
-            s.BindBackground(bg);
+            var bg = SlantKit.Background(t, root, BackgroundId.LevelSelect, null, true); s.BindBackground(bg);
+            var zoom = bg.GetComponent<SlantZoom>(); zoom.rest = 1.02f; zoom.amount = 0.03f; zoom.period = 10f; zoom.intro = 0f;
+            SlantKit.Shade(root, art.levelShade); SlantKit.Particles(art, root, 0.7f);
             var safe = UiFactory.CreateRect("SafeArea", root); UiFactory.Stretch(safe); safe.gameObject.AddComponent<SafeAreaFitter>();
             var layout = UiFactory.CreateRect("Layout", safe); UiFactory.Stretch(layout); s.fit = layout.gameObject.AddComponent<DesignFit>();
             s.content = UiFactory.CreateRect("Content", layout); UiFactory.Place(s.content, TC, TC, Vector2.zero, new Vector2(1920f, 1080f));
 
-            BuildTopBar(t, art, menu, s);
+            s.backButton = SlantKit.BackChip(t, art, s.content, 52f, 30f, 92f, 66f); s.fx.Slide((RectTransform)s.backButton.transform, 0.1f, -125f, 0f);
+            s.titleText = SlantKit.MetalTitle(art, "Title", s.content, "SELECT LEVEL", 70f, 1.2f); SlantKit.Put(s.titleText.rectTransform, 172f, 24f, 560f, 78f); s.fx.Slide(s.titleText.rectTransform, 0.15f, -375f, 0f);
+            var stars = SlantKit.ValueChip(t, art, s.content, "StarsChip", 308f, 30f, 210f, 66f, art.iconStar, 38f, 2.2f, out s.starsText); s.fx.Slide(stars.rectTransform, 0.2f, 0f, 75f);
+            var coins = SlantKit.ValueChip(t, art, s.content, "CoinsChip", 52f, 30f, 240f, 66f, art.iconCoin, 36f, 2.4f, out s.coinsText); s.fx.Slide(coins.rectTransform, 0.25f, 0f, 75f);
+
             BuildPage(t, art, s);
-            BuildArrows(art, s);
+            s.prevButton = Arrow(art, s, "Prev", TL, 500f, art.iconBack, -125f);
+            s.nextButton = Arrow(art, s, "Next", TR, 470f, art.iconNext, 125f);
             BuildInfoPanel(t, art, s);
 
             s.bottomBanner = AdSlot.Build(t, s.content, AdSlotType.BottomBanner, AdPlacement.BannerLevel);
             UiFactory.Place(s.bottomBanner.Rect, TL, TL, new Vector2(BannerPosition.x, -BannerPosition.y), AdSlot.BottomBannerSize);
             s.toast = ToastView.Build(t, safe); ((RectTransform)s.toast.transform).anchoredPosition = new Vector2(0f, ModeSelectionScreen.ToastBottom);
             s.fit.targets = new[] { s.content };
+            SlantKit.Finish(s.fx, 0.4f);
             return s;
         }
 
-        static void BuildTopBar(UITheme t, LevelArt art, MenuArt menu, LevelSelectionScreen s)
+        static UIButton Arrow(SlantArt art, LevelSelectionScreen s, string name, Vector2 corner, float y, Sprite icon, float from)
         {
-            s.backButton = KitFactory.ArtButton("Back", s.content, art.btnBack, ArrowSize);
-            UiFactory.Place((RectTransform)s.backButton.transform, TL, TL, new Vector2(BackPos.x, -BackPos.y), ArrowSize);
-
-            var glow = UiFactory.CreateImage("TitleGlow", s.content, new Color(0.4f, 0.8f, 1f, 0.22f)); glow.sprite = t.glow; glow.raycastTarget = false;
-            UiFactory.Place(glow.rectTransform, TL, TL, new Vector2(150f, 30f), new Vector2(640f, 190f));
-            s.titleText = KitFactory.Text(t, "Title", s.content, "SELECT LEVEL", 84, TextAlignmentOptions.Left, true, new Color(0.78f, 0.93f, 1f));
-            s.titleText.outlineColor = new Color(0.05f, 0.25f, 0.55f); s.titleText.outlineWidth = 0.18f;
-            s.titleText.fontStyle = FontStyles.Italic | FontStyles.UpperCase | FontStyles.Bold;
-            s.titleText.enableVertexGradient = true; s.titleText.colorGradient = new VertexGradient(new Color(0.95f, 1f, 1f), new Color(0.95f, 1f, 1f), new Color(0.35f, 0.7f, 1f), new Color(0.35f, 0.7f, 1f));
-            s.titleText.enableAutoSizing = true; s.titleText.fontSizeMax = 84; s.titleText.fontSizeMin = 50;
-            UiFactory.Place(s.titleText.rectTransform, TL, TL, new Vector2(185f, -22f), new Vector2(820f, 100f));
-
-            // stars pill (left of the coins pill) and coins pill: same art, same layout as the Main Menu / Mode Selection pill
-            s.starsText = Pill(t, menu, s.content, "StarsPill", new Vector2(-415f, -38f), IconLibrary.Get(IconId.Star), "0/60");
-            s.coinsText = Pill(t, menu, s.content, "CoinsPill", new Vector2(-105f, -38f), IconLibrary.Get(IconId.Coin), "0");
+            var b = SlantKit.GlassButton(art, name, s.content, corner, 34f, y, ArrowSize.x, ArrowSize.y); SlantKit.Icon("Arrow", b.transform, icon, 17f, 32f, 36f, 32f); s.fx.Slide((RectTransform)b.transform, 1.4f, from, 0f); return b;
         }
 
-        static TextMeshProUGUI Pill(UITheme t, MenuArt menu, Transform parent, string name, Vector2 offset, Sprite icon, string text)
-        {
-            var pill = UiFactory.CreateImage(name, parent, Color.white); pill.sprite = menu.coinsPill; pill.type = Image.Type.Sliced; pill.raycastTarget = false;
-            UiFactory.Place(pill.rectTransform, TR, TR, offset, new Vector2(280f, 65f));
-            var ic = UiFactory.CreateImage("Icon", pill.transform, Color.white); ic.sprite = icon; ic.enabled = icon != null; ic.raycastTarget = false; ic.preserveAspect = true;
-            UiFactory.Place(ic.rectTransform, LM, LM, new Vector2(10f, 0f), new Vector2(58f, 58f));
-            var tx = KitFactory.Text(t, "Amount", pill.transform, text, 42, TextAlignmentOptions.Center, true, Gold);
-            tx.outlineColor = Brown; tx.outlineWidth = 0.25f; tx.enableAutoSizing = true; tx.fontSizeMax = 42; tx.fontSizeMin = 26;
-            UiFactory.Place(tx.rectTransform, MID, MID, new Vector2(26f, 1f), new Vector2(180f, 54f));
-            return tx;
-        }
-
-        static void BuildPage(UITheme t, LevelArt art, LevelSelectionScreen s)
+        static void BuildPage(UITheme t, SlantArt art, LevelSelectionScreen s)
         {
             s.pageRoot = UiFactory.CreateRect("Page", s.content); UiFactory.Stretch(s.pageRoot);
             s.pageGroup = s.pageRoot.gameObject.AddComponent<CanvasGroup>(); s.pageGroup.blocksRaycasts = true;
-            var roadRect = UiFactory.CreateRect("Road", s.pageRoot);
-            roadRect.anchorMin = roadRect.anchorMax = TL; roadRect.pivot = TL; roadRect.anchoredPosition = Vector2.zero; roadRect.sizeDelta = new Vector2(1920f, 1080f);
+            var roadRect = UiFactory.CreateRect("Road", s.pageRoot); UiFactory.Place(roadRect, TL, TL, Vector2.zero, new Vector2(1920f, 1080f));
             s.road = roadRect.gameObject.AddComponent<LevelRoadGraphic>(); s.road.raycastTarget = false;
-            for (int i = 0; i < s.badges.Length; i++) s.badges[i] = BuildBadge(t, art, s.pageRoot, i);
+            for (int i = 0; i < s.badges.Length; i++) { s.badges[i] = BuildBadge(art, s.pageRoot, i); s.fx.Pop(s.badges[i].Rect, 0.55f + 0.09f * i); }
         }
 
-        static LevelBadgeView BuildBadge(UITheme t, LevelArt art, Transform parent, int index)
+        static LevelBadgeView BuildBadge(SlantArt art, Transform parent, int index)
         {
-            var face = UiFactory.CreateImage("Badge" + (index + 1), parent, Color.white); face.sprite = art.badgeBlue; face.raycastTarget = true; face.preserveAspect = true;
-            var pos = LevelSelectionFlow.BadgeCenter(index);
-            UiFactory.Place(face.rectTransform, TL, MID, new Vector2(pos.x, -pos.y), LevelBadgeView.NormalSize);
-            var v = face.gameObject.AddComponent<LevelBadgeView>(); v.face = face;
-            v.button = face.gameObject.AddComponent<UIButton>(); v.button.SetupSprites(art.badgeBlue);
+            var face = SlantKit.Pic("Badge" + (index + 1), parent, art.hexDone); face.raycastTarget = true; face.preserveAspect = true;
+            var pos = LevelSelectionFlow.BadgeCenter(index); UiFactory.Place(face.rectTransform, TL, MID, new Vector2(pos.x, -pos.y), LevelBadgeView.NormalSize);
+            var v = face.gameObject.AddComponent<LevelBadgeView>(); v.face = face; v.button = face.gameObject.AddComponent<UIButton>(); v.button.SetupSprites(art.hexDone);
 
-            v.glow = UiFactory.CreateImage("Glow", face.transform, new Color(1f, 0.8f, 0.2f, 0.55f)); v.glow.sprite = t.glow; v.glow.raycastTarget = false;
-            Fill(v.glow.rectTransform, 55f); v.glow.transform.SetAsFirstSibling();
-            v.selectRing = UiFactory.CreateImage("Selected", face.transform, Color.white); v.selectRing.sprite = art.selectRing; v.selectRing.raycastTarget = false;
-            Fill(v.selectRing.rectTransform, 12f);
-            v.number = KitFactory.Text(t, "Number", face.transform, "1", 60, TextAlignmentOptions.Center, true);
-            v.number.fontStyle = FontStyles.Bold | FontStyles.Italic; v.number.outlineWidth = 0.28f; v.number.enableAutoSizing = false; v.number.raycastTarget = false;
-            Fill(v.number.rectTransform, 0f);
-            v.lockIcon = UiFactory.CreateImage("Lock", face.transform, Color.white); v.lockIcon.sprite = t.Icon(UiIcon.Lock); v.lockIcon.raycastTarget = false; v.lockIcon.preserveAspect = true;
-            UiFactory.Place(v.lockIcon.rectTransform, MID, MID, new Vector2(0f, 2f), new Vector2(66f, 66f));
-
-            var starsRoot = UiFactory.CreateRect("Stars", face.transform);
-            UiFactory.Place(starsRoot, BC, TC, new Vector2(0f, 2f), new Vector2(132f, 40f));
-            for (int i = 0; i < 3; i++)
+            v.shadow = SlantKit.Pic("Shadow", face.transform, art.shadow); Anchor(v.shadow.rectTransform, 0.045f, -0.215f, 0.955f, 0.025f);
+            v.rings = new Image[2];
+            for (int i = 0; i < 2; i++)
             {
-                var st = UiFactory.CreateImage("Star" + i, starsRoot, Color.white); st.sprite = art.starEmpty; st.raycastTarget = false; st.preserveAspect = true;
-                UiFactory.Place(st.rectTransform, MID, MID, new Vector2((i - 1) * 42f, i == 1 ? -2f : 3f), new Vector2(40f, 40f));
-                v.stars[i] = st;
+                var ring = SlantKit.Pic("Ring" + i, face.transform, art.hexRing); Anchor(ring.rectTransform, -0.013f, -0.015f, 1.013f, 1.015f); v.rings[i] = ring;
+                var p = ring.gameObject.AddComponent<SlantPulse>(); p.kind = SlantPulse.Kind.Ring; p.target = ring; p.high = 1f; p.period = 1.25f; p.phase = i * 0.5f; ring.color = new Color(1f, 1f, 1f, 0f);
             }
+            v.selectRing = SlantKit.Pic("Selected", face.transform, art.hexSelect); Anchor(v.selectRing.rectTransform, -0.0995f, -0.1035f, 1.0995f, 1.1035f);
+            v.number = SlantKit.Text(art, "Number", face.transform, "1", SlantWeight.Black, 44f, Color.white, TextAlignmentOptions.Center); v.number.enableAutoSizing = false; Anchor(v.number.rectTransform, -0.03f, 0f, 0.97f, 1f);
+            v.lockIcon = SlantKit.Pic("Lock", face.transform, art.iconLockGrey); v.lockIcon.preserveAspect = true; UiFactory.Place(v.lockIcon.rectTransform, MID, MID, Vector2.zero, new Vector2(30f, 38.75f));
 
-            v.taxi = UiFactory.CreateImage("Taxi", face.transform, Color.white); v.taxi.sprite = IconLibrary.Get(IconId.CarGarage); v.taxi.enabled = v.taxi.sprite != null; v.taxi.raycastTarget = false; v.taxi.preserveAspect = true;
-            UiFactory.Place(v.taxi.rectTransform, TC, BC, new Vector2(0f, -22f), new Vector2(140f, 110f));
-            v.bob = v.taxi.gameObject.AddComponent<UiBob>();
+            v.starsRoot = UiFactory.CreateRect("Stars", face.transform); UiFactory.Place(v.starsRoot, MID, MID, Vector2.zero, Vector2.zero);
+            for (int i = 0; i < 3; i++) { v.stars[i] = SlantKit.Pic("Star" + i, v.starsRoot, art.starEmpty); v.stars[i].preserveAspect = true; }
+
+            v.taxi = SlantKit.Pic("Taxi", face.transform, art.cabSign); UiFactory.Place(v.taxi.rectTransform, TC, BC, new Vector2(0f, -5f), new Vector2(130f, 80f));
+            var word = SlantKit.Text(art, "Word", v.taxi.transform, "TAXI", SlantWeight.Black, 34f, SlantKit.Ink, TextAlignmentOptions.Center); SlantKit.Put(word.rectTransform, 2f, 2f, 98f, 46f);
+            v.bob = v.taxi.gameObject.AddComponent<UiBob>(); v.bob.amplitude = 8.75f; v.bob.speed = 4f;
+            v.Layout(false);
             return v;
         }
 
-        static void Fill(RectTransform rt, float margin) { rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = new Vector2(-margin, -margin); rt.offsetMax = new Vector2(margin, margin); }
+        static void Anchor(RectTransform rt, float x0, float y0, float x1, float y1) { rt.anchorMin = new Vector2(x0, y0); rt.anchorMax = new Vector2(x1, y1); rt.offsetMin = rt.offsetMax = Vector2.zero; }
 
-        static void BuildArrows(LevelArt art, LevelSelectionScreen s)
+        static void BuildInfoPanel(UITheme t, SlantArt art, LevelSelectionScreen s)
         {
-            s.prevButton = KitFactory.ArtButton("Prev", s.content, art.btnBack, ArrowSize);
-            UiFactory.Place((RectTransform)s.prevButton.transform, TL, TL, new Vector2(ArrowLeftPos.x, -ArrowLeftPos.y), ArrowSize);
-            s.nextButton = KitFactory.ArtButton("Next", s.content, art.btnNext, ArrowSize);
-            UiFactory.Place((RectTransform)s.nextButton.transform, TL, TL, new Vector2(ArrowRightPos.x, -ArrowRightPos.y), ArrowSize);
-        }
+            s.panel = SlantKit.Glass(art, "InfoPanel", s.content, PanelSlant, true); s.panel.raycastTarget = true; SlantKit.Put(s.panel.rectTransform, Panel.x, Panel.y, Panel.width, Panel.height); var p = s.panel.transform;
+            SlantKit.Sweep(t, p, PanelSlant, 2.6f, 0.8f); s.fx.Slide(s.panel.rectTransform, 0.9f, 0f, -330f * SlantKit.U);
 
-        static void BuildInfoPanel(UITheme t, LevelArt art, LevelSelectionScreen s)
-        {
-            s.panel = UiFactory.CreateImage("InfoPanel", s.content, Color.white);
-            s.panel.sprite = art.panelInfo; s.panel.type = Image.Type.Sliced; s.panel.fillCenter = true; s.panel.raycastTarget = true;
-            s.panel.pixelsPerUnitMultiplier = PanelPixelsPerUnit;
-            UiFactory.Place(s.panel.rectTransform, TL, TL, new Vector2(PanelPosition.x, -PanelPosition.y), PanelSize);
+            TextMeshProUGUI Tx(string name, string text, SlantWeight w, float size, Color c, float spacing, float x, float y, float width, float height) { var tx = SlantKit.Text(art, name, p, text, w, size, c, TextAlignmentOptions.Left, spacing); SlantKit.Put(tx.rectTransform, x, y, width, height); return tx; }
+            s.levelText = Tx("Level", "LEVEL 1", SlantWeight.Bold, 28f, SlantKit.Gold, 4f, 64f, 9f, 300f, 34f);
+            s.nameText = Tx("Name", "", SlantWeight.Black, 52f, Color.white, 0f, 58f, 41f, 560f, 58f);
+            var white = SlantKit.Hex(0xdfe5ef);
+            Tx("PassengersLabel", "PASSENGERS", SlantWeight.Bold, 20f, SlantKit.Gold, 3f, 48f, 109f, 130f, 34f); s.passengersText = Tx("Passengers", "1", SlantWeight.Bold, 28f, white, 1f, 184f, 107f, 60f, 34f);
+            Tx("TimeLabel", "TIME", SlantWeight.Bold, 20f, SlantKit.Gold, 3f, 282f, 109f, 56f, 34f); s.timeText = Tx("Time", "0:00", SlantWeight.Bold, 28f, white, 1f, 344f, 107f, 80f, 34f);
+            Tx("BestLabel", "BEST", SlantWeight.Bold, 20f, SlantKit.Gold, 3f, 446f, 109f, 56f, 34f);
+            for (int i = 0; i < 3; i++) s.bestStars[i] = SlantKit.Icon("Best" + i, p, art.starEmpty, 507f + i * 32f, 109f, 30f, 30f);
 
-            s.levelText = KitFactory.Text(t, "Level", s.panel.transform, "LEVEL 1", 62, TextAlignmentOptions.Left, true);
-            s.levelText.fontStyle = FontStyles.Bold | FontStyles.Italic; s.levelText.outlineWidth = 0.22f; s.levelText.enableAutoSizing = true; s.levelText.fontSizeMax = 62; s.levelText.fontSizeMin = 46;
-            UiFactory.Place(s.levelText.rectTransform, TL, TL, new Vector2(62f, -26f), new Vector2(700f, 64f));
-            s.detailText = KitFactory.Text(t, "Detail", s.panel.transform, "", 30, TextAlignmentOptions.Left, false, new Color(0.84f, 0.92f, 1f));
-            s.detailText.enableAutoSizing = true; s.detailText.fontSizeMax = 30; s.detailText.fontSizeMin = 22; s.detailText.textWrappingMode = TextWrappingModes.NoWrap;
-            UiFactory.Place(s.detailText.rectTransform, TL, TL, new Vector2(62f, -94f), new Vector2(740f, 38f));
-            var best = KitFactory.Text(t, "BestLabel", s.panel.transform, "BEST:", 30, TextAlignmentOptions.Left, false, new Color(0.7f, 0.82f, 0.95f));
-            UiFactory.Place(best.rectTransform, TL, TL, new Vector2(62f, -136f), new Vector2(110f, 38f));
-            for (int i = 0; i < 3; i++)
-            {
-                var st = UiFactory.CreateImage("Best" + i, s.panel.transform, Color.white); st.sprite = art.starEmpty; st.raycastTarget = false; st.preserveAspect = true;
-                UiFactory.Place(st.rectTransform, TL, MID, new Vector2(202f + i * 44f, -155f), new Vector2(38f, 38f));
-                s.bestStars[i] = st;
-            }
-
-            // the kit button gives the label, the shimmer and the click; its sprites are swapped for the PLAY plate
-            s.playButton = KitFactory.Button(t, "Play", s.panel.transform, "PLAY", ButtonVariant.Green, PlaySize, UiIcon.None, null, true);
-            s.playButton.UseSet(art.btnPlay, art.btnPlay, art.btnPlayDisabled);
-            s.playButton.GetComponent<Image>().type = Image.Type.Simple;
-            s.playButton.label.fontSize = s.playButton.label.fontSizeMax = 60; s.playButton.label.fontSizeMin = 40;
-            UiFactory.Place((RectTransform)s.playButton.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-50f, 0f), PlaySize);
+            s.playButton = SlantKit.GoldButton(art, "Play", p, "PLAY", TR, 52f, 28f, 310f, 100f, 62f, 30f);
+            SlantKit.MainSweep(t, s.playButton, art.gold, 30f, 60f, 2f, 0.6f, 0.75f, 0f); s.playButton.label.transform.SetAsLastSibling();
         }
 
         // ------------------------------------------------------------------ binding
@@ -257,7 +209,7 @@ namespace RealDrive.UI
             for (int i = 0; i < badges.Length; i++)
             {
                 int level = LevelSelectionFlow.LevelAt(Page, i);
-                badges[i].Set(level, _progress.StateOf(level), _progress.StarsFor(level), level == SelectedLevel, LevelArt.Load());
+                badges[i].Set(level, _progress.StateOf(level), _progress.StarsFor(level), level == SelectedLevel, SlantArt.Load());
             }
             int local = _progress.HighestUnlocked - 1 - Page * LevelSelectionFlow.PerPage;   // index of the current badge on this page (may be off the page)
             road.SetCompletedUpTo(Mathf.Clamp(local, 0, LevelSelectionFlow.PerPage - 1));
@@ -287,7 +239,7 @@ namespace RealDrive.UI
             Select(b.Level);
         }
 
-        /// <summary>Selects a completed or current level (cyan ring, info panel). A locked level is rejected: toast, selection unchanged.</summary>
+        /// <summary>Selects a completed or current level (hexagon outline, info panel). A locked level is rejected: toast, selection unchanged.</summary>
         public bool Select(int level)
         {
             if (!LevelInfoCatalog.IsValid(level)) return false;
@@ -302,7 +254,7 @@ namespace RealDrive.UI
         {
             var info = LevelInfoCatalog.Get(SelectedLevel);
             levelText.text = "LEVEL " + info.number;
-            detailText.text = info.name + "  |  " + info.passengerCount + (info.passengerCount == 1 ? " PASSENGER" : " PASSENGERS") + "  |  TIME LIMIT " + info.TimeText;
+            nameText.text = info.name; passengersText.text = info.passengerCount.ToString(); timeText.text = info.TimeText;
             LevelBadgeView.SetStars(bestStars, _progress.StarsFor(SelectedLevel));
             playButton.Interactable = _progress.StateOf(SelectedLevel) != LevelState.Locked;
         }

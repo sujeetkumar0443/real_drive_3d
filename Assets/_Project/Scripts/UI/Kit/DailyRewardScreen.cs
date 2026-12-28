@@ -8,26 +8,28 @@ using UnityEngine.UI;
 namespace RealDrive.UI
 {
     /// <summary>
-    /// Flow step 6: the 7-day login reward. Right glass panel with seven day cards, CLAIM (500x92). No ad. CLAIM pays through <see cref="DailyRewardService"/> and opens the
-    /// "YOUR REWARD" popup; OK marks the card claimed and, when the flow brought the player here, continues to the Main Menu. Shimmer: the TODAY card and CLAIM only (at most 2). BACK / Android back = Main Menu.
+    /// Flow step 6: the 7-day login reward in the slanted night-taxi style (PROMPT_74, Documentation/NewUI/ref_04). Seven day cards and CLAIM; the coin balance top right. No ad. CLAIM pays through <see cref="DailyRewardService"/> and opens the
+    /// "YOUR REWARD" popup while coins fly to the balance; OK marks the card claimed and, when the flow brought the player here, continues to the Main Menu. Shimmer: the TODAY card and CLAIM only (at most 2). BACK / Android back = Main Menu.
     /// PROMPT_54: the Main Menu shows the same prefab as a pop-up over itself (<see cref="OpenOver"/>); there BACK and OK close it. While nothing can be claimed the subtitle counts down to the next reward.
-    /// Static layout, no layout groups, one canvas; per-frame code: the short count-up in the popup and the countdown (four checks a second).
     /// </summary>
     public sealed class DailyRewardScreen : UIScreen
     {
-        public static readonly Vector2 PanelSize = new Vector2(1180f, 860f);
-        public const float CardGap = 33f, GridLeft = 40f, GridTop = 178f;
-        public const string ClaimedLabel = "COME BACK TOMORROW", Subtitle = "LOG IN EVERY DAY FOR BIGGER REWARDS!";
+        public const string ClaimedLabel = "COME BACK TOMORROW", Subtitle = "LOG IN EVERY DAY FOR BIGGER REWARDS";
 
+        /// <summary>The page block with the cards and CLAIM.</summary>
         public RectTransform panel;
         public DailyCardView[] cards = new DailyCardView[DailyRewardService.Days];
         public UIButton claimButton, backButton;
         public RewardPopup popup;
         public DesignFit fit;
-        public TextMeshProUGUI titleText, subtitleText;
+        public TextMeshProUGUI titleText, subtitleText, coinsText;
+        public RectTransform coinsChip;
+        public SlantCoinFly coinFly;
+        public SlantFx fx;
 
         DailyRewardService _daily;
         ISceneLoader _loader;
+        System.Func<int> _balance;
         [SerializeField] UITheme _theme;   // set by Build; serialized (Bind still falls back to UITheme.Load())
         bool _bound, _wired;
         System.Action _closed;   // set when it is a pop-up over the Main Menu
@@ -35,58 +37,55 @@ namespace RealDrive.UI
 
         public bool PopupOpen => popup != null && popup.IsOpen;
 
-        public static Vector2 CardPosition(int day)
-        {
-            int i = day - 1, col = i % 4, row = i / 4;
-            return new Vector2(GridLeft + col * (DailyCardView.Size + CardGap), -(GridTop + row * (DailyCardView.Size + CardGap)));
-        }
+        static readonly Vector2 TL = new Vector2(0f, 1f), TR = Vector2.one, MID = new Vector2(0.5f, 0.5f), BC = new Vector2(0.5f, 0f);
 
         public static DailyRewardScreen Build(UITheme t, Transform parent)
         {
-            var art = RewardArt.Load(); var panelArt = CountryArt.Load();
-            if (art == null || art.dayBlue == null || panelArt == null || panelArt.panel == null) throw new System.InvalidOperationException("RewardArt / CountryArt missing: run Real Drive > UI > Build Daily Reward Screen first.");
+            var art = SlantArt.Need();
             var root = UiFactory.CreateRect("DailyRewardScreen", parent); UiFactory.Stretch(root);
             root.gameObject.AddComponent<CanvasGroup>();
-            var s = root.gameObject.AddComponent<DailyRewardScreen>(); s._theme = t;
+            var s = root.gameObject.AddComponent<DailyRewardScreen>(); s._theme = t; s.fx = root.gameObject.AddComponent<SlantFx>();
 
-            s.BindBackground(UIBackground.Build(root, BackgroundId.SharedRoad, t.backgroundGradient));
+            s.BindBackground(SlantKit.Background(t, root, BackgroundId.SharedRoad, art.menuBackgroundBlur, false));
+            SlantKit.Shade(root, art.dailyShade); SlantKit.Particles(art, root, 0.8f);
             var safe = UiFactory.CreateRect("SafeArea", root); UiFactory.Stretch(safe); safe.gameObject.AddComponent<SafeAreaFitter>();
             var layout = UiFactory.CreateRect("Layout", safe); UiFactory.Stretch(layout); s.fit = layout.gameObject.AddComponent<DesignFit>();
+            s.panel = SlantPage.Block("Content", layout);
 
-            var pr = UiFactory.CreateImage("Panel", layout, Color.white); pr.sprite = panelArt.panel; pr.type = Image.Type.Sliced; pr.raycastTarget = true;
-            s.panel = pr.rectTransform;
-            UiFactory.Place(s.panel, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -140f), PanelSize);
-            UiPanels.TitleBlock(t, s.panel, PanelSize.x, "DAILY REWARD", Subtitle, out s.titleText, out s.subtitleText);
+            s.titleText = SlantPage.Title(art, s.fx, s.panel, "DAILY REWARD", 30f);
+            s.subtitleText = SlantPage.Line(art, "Subtitle", s.panel, Subtitle, 268f, 124f, 1000f, 34f, 24f, SlantKit.Gold, 5f); s.subtitleText.font = art.bold; s.fx.Slide(s.subtitleText.rectTransform, 0.3f, 0f, -38f);
 
             for (int d = 1; d <= DailyRewardService.Days; d++)
             {
-                var c = DailyCardView.Build(t, art, s.panel, d);
-                var rt = (RectTransform)c.transform; var p = CardPosition(d);
-                if (d == DailyRewardService.FreeCarDay) p = new Vector2(GridLeft + 2 * (DailyCardView.Size + CardGap), -(GridTop + (DailyCardView.Size + CardGap)));
-                rt.anchoredPosition = p; s.cards[d - 1] = c;
+                var c = DailyCardView.Build(t, art, s.panel, d); int col = (d - 1) % 4, row = (d - 1) / 4;
+                var rt = (RectTransform)c.transform; SlantKit.Put(rt, d == DailyRewardService.FreeCarDay ? 774f : 150f + 312f * col, 190f + 250f * row, c.IsWide ? DailyCardView.WideWidth : DailyCardView.Width, DailyCardView.Height);
+                s.fx.Slide(rt, 0.4f + 0.09f * (d - 1), 0f, -100f); s.cards[d - 1] = c;
             }
 
-            s.claimButton = KitFactory.Button(t, "Claim", s.panel, "CLAIM", ButtonVariant.Green, new Vector2(500f, 92f), UiIcon.Coin);
-            UiFactory.Place((RectTransform)s.claimButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(500f, 92f));
-            var dark = new Color(0.02f, 0.10f, 0.07f); s.claimButton.label.color = dark; s.claimButton.label.outlineWidth = 0f;
-            s.claimButton.label.fontStyle = FontStyles.Bold | FontStyles.Italic; s.claimButton.label.fontSizeMax = 56; s.claimButton.label.fontSize = 56;
+            s.claimButton = SlantKit.GoldButton(art, "Claim", s.panel, "CLAIM", TL, 543f, 722f, 450f, 100f, 60f, 24f);
+            var claim = s.claimButton.label; claim.enableAutoSizing = true; claim.fontSizeMax = claim.fontSize; claim.fontSizeMin = 24f; claim.margin = new Vector4(44f, 0f, 44f, 0f);   // "COME BACK TOMORROW" is smaller than "CLAIM"
+            SlantKit.MainSweep(t, s.claimButton, art.gold, 24f, 200f, 2.6f, 0.75f, 0.6f, 0f);
+            s.fx.Slide((RectTransform)s.claimButton.transform, 1.2f, 0f, -250f);
 
-            s.backButton = KitFactory.Button(t, "Back", layout, "BACK", ButtonVariant.Red, new Vector2(270f, t.buttonHeight), UiIcon.Back, null, false);
-            UiFactory.Place((RectTransform)s.backButton.transform, Vector2.zero, Vector2.zero, new Vector2(40f, 34f), new Vector2(270f, t.buttonHeight));
+            s.backButton = SlantKit.BackChip(t, art, layout, 44f, 30f, 96f, 66f); s.fit.targets = new[] { s.panel, (RectTransform)s.backButton.transform };
+            s.popup = RewardPopup.Build(t, root);
 
-            s.fit.targets = new[] { s.panel };
-            s.popup = RewardPopup.Build(t, panelArt, root);
-            var yes = s.popup.okButton; if (yes.shimmer != null) { /* none by construction */ }
+            // the balance lies above the popup's dark layer: it counts up while the reward is shown
+            var above = UiFactory.CreateRect("Balance", root); UiFactory.Stretch(above); above.gameObject.AddComponent<SafeAreaFitter>();
+            var chip = SlantKit.ValueChip(t, art, above, "CoinsChip", 44f, 30f, 250f, 66f, art.coin, 44f, 3f, out s.coinsText); s.coinsChip = chip.rectTransform;
+            s.coinFly = above.gameObject.AddComponent<SlantCoinFly>(); s.coinFly.amount = s.coinsText; s.coinFly.target = chip.rectTransform; s.coinFly.coins = new Image[10];
+            for (int i = 0; i < 10; i++) { var coin = SlantKit.Pic("Fly" + i, above, art.coin); UiFactory.Place(coin.rectTransform, MID, MID, Vector2.zero, new Vector2(65f, 65f)); coin.enabled = false; s.coinFly.coins[i] = coin; }
+            s.coinFly.enabled = false;
+            SlantKit.Finish(s.fx, 0.4f);
             return s;
         }
 
-        /// <summary>Shows the saved prefab over the Main Menu: a dark layer instead of the picture, which also keeps touches away from the menu. `closed` runs after it is gone.</summary>
-        public static DailyRewardScreen OpenOver(DailyRewardScreen prefab, Transform menu, DailyRewardService daily, System.Action closed)
+        /// <summary>Shows the saved prefab over the Main Menu; the screen's own picture covers the menu and a layer under it keeps touches away. `closed` runs after it is gone. `balance`: the saved coins, shown top right.</summary>
+        public static DailyRewardScreen OpenOver(DailyRewardScreen prefab, Transform menu, DailyRewardService daily, System.Action closed, System.Func<int> balance = null)
         {
             var s = Instantiate(prefab, menu, false); s.name = "DailyRewardPopup"; UiFactory.Stretch((RectTransform)s.transform); s.transform.SetAsLastSibling(); s._closed = closed ?? (() => { });
-            if (s.background != null) s.background.gameObject.SetActive(false);
-            var dim = UiFactory.CreateImage("Dim", s.transform, new Color(0f, 0.02f, 0.06f, 0.92f)); UiFactory.Stretch(dim.rectTransform); dim.raycastTarget = true; dim.transform.SetAsFirstSibling();
-            s.Bind(daily, null); s.fit.Apply(); return s;
+            var dim = UiFactory.CreateImage("Dim", s.transform, Color.clear); UiFactory.Stretch(dim.rectTransform); dim.raycastTarget = true; dim.transform.SetAsFirstSibling();
+            s.Bind(daily, null, balance); s.fit.Apply(); return s;
         }
 
         bool ClosePopup()
@@ -108,12 +107,13 @@ namespace RealDrive.UI
             if (text != _shownSubtitle) { _shownSubtitle = text; subtitleText.text = text; }
         }
 
-        public void Bind(DailyRewardService daily, ISceneLoader loader)
+        public void Bind(DailyRewardService daily, ISceneLoader loader, System.Func<int> balance = null)
         {
-            _daily = daily; _loader = loader; _bound = true;
+            _daily = daily; _loader = loader; _balance = balance; _bound = true;
             if (_theme == null) _theme = UITheme.Load();   // _theme is set only by Build(); a screen loaded from the saved scene/prefab has none (same as SettingsScreen.Bind)
             var st = daily.Peek();
             cards[st.day - 1].AddShimmer(_theme);   // the single TODAY sweep (CLAIM has the other one)
+            coinsChip.gameObject.SetActive(balance != null); if (balance != null) coinFly.Set(balance());
             Wire(); Refresh();
         }
 
@@ -134,7 +134,7 @@ namespace RealDrive.UI
                 gs.TryGet(out ISceneLoader loader); gs.TryGet(out ISaveService save); var profiles = gs.Get<ProfileService>();
                 if (!profiles.HasCurrent) { LoadingFlow.Go(loader, SceneNames.Profile); return; }
                 var progress = new ProgressStore(save, profiles.CurrentProgressKey);
-                Bind(new DailyRewardService(save, profiles.CurrentId, null, progress.AddCoins), loader);
+                Bind(new DailyRewardService(save, profiles.CurrentId, null, progress.AddCoins), loader, () => progress.Coins);
             }
             UiFactory.EnsureEventSystem();
             var mgr = FindAnyObjectByType<UIScreenManager>();
@@ -154,8 +154,6 @@ namespace RealDrive.UI
                 cards[d - 1].SetState(d < st.day ? DayState.Claimed : d == st.day ? (st.claimedToday ? DayState.Claimed : DayState.Today) : DayState.Upcoming);
             claimButton.label.text = st.claimable ? "CLAIM" : ClaimedLabel;
             claimButton.Interactable = st.claimable;
-            if (claimButton.icon != null) claimButton.icon.gameObject.SetActive(st.claimable);
-            var lr = claimButton.label.rectTransform; lr.offsetMin = new Vector2(st.claimable ? 104f : 40f, 0f);
         }
 
         /// <summary>CLAIM: pays the reward (coins are in the profile at once) and opens the popup. False when nothing is claimable.</summary>
@@ -163,9 +161,11 @@ namespace RealDrive.UI
         {
             if (_daily == null || PopupOpen) return false;
             var st = _daily.Peek(); if (!st.claimable) return false;
+            int before = _balance != null ? _balance() : 0;
             int paid = _daily.Claim(); if (paid <= 0) return false;
             claimButton.Interactable = false;
             popup.Show(paid, st.FreeCar);
+            if (_balance != null) coinFly.Play(popup.bag.rectTransform, before, _balance());
             Sfx.Play(SfxId.Coin);
             return true;
         }
@@ -173,6 +173,7 @@ namespace RealDrive.UI
         /// <summary>OK on the popup: the card becomes claimed; over the Main Menu the whole pop-up closes; when the flow brought the player here the Main Menu follows.</summary>
         void CloseReward()
         {
+            if (_balance != null) coinFly.Set(_balance());
             Refresh(); if (ClosePopup()) return;
             if (!DailyFlow.OpenedFromMenu) LoadingFlow.Go(_loader, SceneNames.MainMenu);
         }

@@ -8,19 +8,16 @@ using UnityEngine.UI;
 namespace RealDrive.UI
 {
     /// <summary>
-    /// Flow step 8: SELECT MODE. Three cards (TAXI MISSIONS, FREE ROAM, CHALLENGES) over the MenuHero background, BACK, the coins pill and one bottom banner ad (<see cref="AdSlot"/>).
+    /// Flow step 8: SELECT MODE in the slanted night-taxi style (PROMPT_73, Documentation/NewUI/ref_02): one large card (TAXI MISSIONS), two small ones (FREE ROAM, CHALLENGES) that interlock along their slanted edges, BACK, coins and one bottom banner ad (<see cref="AdSlot"/>).
     /// Everything lives in one 1920x1080 "Content" block that <see cref="DesignFit"/> shrinks on wider phones. CHALLENGES is locked below level <see cref="ModeSelectionFlow.ChallengesUnlockLevel"/>.
-    /// Shimmer: only the TAXI MISSIONS PLAY pill. Static layout, one canvas, no layout groups, no per-frame code of its own.
+    /// The cards are 80 layout pixels less tall than in the picture: they must end 90 units above the banner (<see cref="AdSlot.MinButtonGap"/>).
     /// </summary>
     public sealed class ModeSelectionScreen : UIScreen
     {
-        public static readonly Vector2 CardSize = new Vector2(520f, 640f), PlaySize = new Vector2(340f, 86f);
-        public static readonly Vector2 BackSize = new Vector2(168f, 76f), BackPos = new Vector2(17f, 35f);   // same place as on Level Selection
-        public static readonly Vector2 WindowSize = new Vector2(476f, 300f);
-        /// <summary>The picture is masked this far inside the window, under the border drawn on top.</summary>
-        public const float PictureInset = 3f;
-        public const float CardGap = 60f, CardsTop = 190f;
-        public static readonly Vector2 BannerPosition = new Vector2(475f, 926f);   // room for 960x150 (360 dp); the cards end at y830 -> 97 px gap (AdSlot.MinButtonGap = 90)
+        /// <summary>Cards in layout pixels (1536x864): x, y, width, height.</summary>
+        public static readonly Rect TaxiCard = new Rect(52f, 128f, 838f, 540f), FreeRoamCard = new Rect(878f, 128f, 606f, 263f), ChallengesCard = new Rect(878f, 405f, 606f, 263f);
+        public const float CardSlant = 34f, EdgeLine = 3f;
+        public static readonly Vector2 BannerPosition = new Vector2(475f, 926f);   // room for 960x150 (360 dp); the cards end at y835 -> 91 px gap (AdSlot.MinButtonGap = 90)
         /// <summary>Messages appear above the banner.</summary>
         public const float ToastBottom = 170f;
         public const string ComingSoon = "COMING SOON";
@@ -32,6 +29,7 @@ namespace RealDrive.UI
         public AdSlot bottomBanner;
         public ToastView toast;
         public DesignFit fit;
+        public SlantFx fx;
 
         ProfileService _profiles; ISaveService _save; ISceneLoader _loader;
         bool _bound, _wired;
@@ -41,31 +39,34 @@ namespace RealDrive.UI
         public bool ChallengesLocked => !ModeSelectionFlow.IsUnlocked(GameMode.Challenges, Level);
         public int ShimmerCount => GetComponentsInChildren<UIShimmer>(true).Length;
 
-        static readonly Vector2 TL = new Vector2(0f, 1f), TR = new Vector2(1f, 1f), TC = new Vector2(0.5f, 1f), BC = new Vector2(0.5f, 0f), MID = new Vector2(0.5f, 0.5f), BottomLeft = Vector2.zero;
-        static readonly Color Brown = new Color(0.2f, 0.08f, 0f), Gold = new Color(1f, 0.82f, 0.2f), Navy = new Color(0.02f, 0.05f, 0.16f);
+        static readonly Vector2 TL = new Vector2(0f, 1f), TC = new Vector2(0.5f, 1f), BL = Vector2.zero, BR = new Vector2(1f, 0f), MID = new Vector2(0.5f, 0.5f);
 
-        public static Vector2 CardPosition(int i) => new Vector2(i * (CardSize.x + CardGap), 0f);
+        public static Rect CardRect(GameMode m) => m == GameMode.TaxiMissions ? TaxiCard : m == GameMode.FreeRoam ? FreeRoamCard : ChallengesCard;
 
         public static ModeSelectionScreen Build(UITheme t, Transform parent)
         {
-            var art = ModeArt.Load(); var menu = MenuArt.Load();
-            if (art == null || art.card == null || art.taxi == null || menu == null) throw new System.InvalidOperationException("ModeArt / MenuArt missing: run Real Drive > UI > Build Mode Selection Screen first.");
+            var pictures = ModeArt.Load(); var art = SlantArt.Need();
+            if (pictures == null || pictures.taxi == null) throw new System.InvalidOperationException("ModeArt missing: run Real Drive > UI > Build Mode Selection Screen first.");
             var root = UiFactory.CreateRect("ModeSelectionScreen", parent); UiFactory.Stretch(root);
             root.gameObject.AddComponent<CanvasGroup>();
-            var s = root.gameObject.AddComponent<ModeSelectionScreen>();
+            var s = root.gameObject.AddComponent<ModeSelectionScreen>(); s.fx = root.gameObject.AddComponent<SlantFx>();
 
-            s.BindBackground(UIBackground.Build(root, BackgroundId.MenuHero, t.backgroundGradient));   // car stays visible between / behind the cards in the picture: no horizontal shift
+            s.BindBackground(SlantKit.Background(t, root, BackgroundId.MenuHero, art.menuBackgroundBlur, false));
+            SlantKit.Particles(art, root, 0.6f);
             var safe = UiFactory.CreateRect("SafeArea", root); UiFactory.Stretch(safe); safe.gameObject.AddComponent<SafeAreaFitter>();
             var layout = UiFactory.CreateRect("Layout", safe); UiFactory.Stretch(layout); s.fit = layout.gameObject.AddComponent<DesignFit>();
             s.content = UiFactory.CreateRect("Content", layout); UiFactory.Place(s.content, TC, TC, Vector2.zero, new Vector2(1920f, 1080f));
 
-            BuildTopBar(t, art, menu, s);
+            s.backButton = SlantKit.BackChip(t, art, s.content, 52f, 30f, 92f, 66f); s.fx.Slide((RectTransform)s.backButton.transform, 0.1f, -125f, 0f);
+            s.titleText = SlantKit.MetalTitle(art, "Title", s.content, "SELECT MODE", 70f, 1.2f); SlantKit.Put(s.titleText.rectTransform, 172f, 24f, 560f, 78f); s.fx.Slide(s.titleText.rectTransform, 0.15f, -375f, 0f);
+            var coins = SlantKit.ValueChip(t, art, s.content, "CoinsChip", 52f, 30f, 240f, 66f, art.iconCoin, 36f, 3.15f, out s.coinsText); s.fx.Slide(coins.rectTransform, 0.2f, 0f, 75f);
 
-            s.cardsRoot = UiFactory.CreateRect("Cards", s.content);
-            UiFactory.Place(s.cardsRoot, TL, TL, new Vector2(120f, -CardsTop), new Vector2(3 * CardSize.x + 2 * CardGap, CardSize.y));
-            s.cards[0] = BuildCard(t, art, s.cardsRoot, GameMode.TaxiMissions, "TAXI MISSIONS", "PICK UP PASSENGERS, DRIVE THEM TO THEIR STOP, EARN COINS AND STARS.", art.taxi, art.taxi, true);
-            s.cards[1] = BuildCard(t, art, s.cardsRoot, GameMode.FreeRoam, "FREE ROAM", "EXPLORE THE OPEN CITY AT YOUR OWN PACE. NO TIMER, NO RULES.", art.freeRoam, art.freeRoam, false);
-            s.cards[2] = BuildCard(t, art, s.cardsRoot, GameMode.Challenges, "CHALLENGES", "SPECIAL DRIVING TESTS WITH BIG REWARDS.", art.challenges, art.challengesLocked, false);
+            s.cardsRoot = UiFactory.CreateRect("Cards", s.content); UiFactory.Stretch(s.cardsRoot);
+            var glow = SlantKit.Pic("TaxiGlow", s.cardsRoot, art.cardGlow, SlantKit.Hex(0xffb400, 0.45f)); SlantKit.Put(glow.rectTransform, TaxiCard.x - 60f, TaxiCard.y - 60f, TaxiCard.width + 120f, TaxiCard.height + 120f);
+            var pulse = glow.gameObject.AddComponent<SlantPulse>(); pulse.target = glow; pulse.low = 0.06f; pulse.high = 0.24f; s.fx.Slide(glow.rectTransform, 0.25f, -1125f, 0f);
+            s.cards[0] = BuildCard(t, art, s, GameMode.TaxiMissions, "TAXI MISSIONS", "PICK UP PASSENGERS. EARN COINS AND STARS.", pictures.taxi, pictures.taxi, new Vector2(0.35f, 0.5f), 0.25f, -1125f);
+            s.cards[1] = BuildCard(t, art, s, GameMode.FreeRoam, "FREE ROAM", "NO TIMER. NO RULES.", pictures.freeRoam, pictures.freeRoam, new Vector2(0.5f, 0.42f), 0.4f, 1125f);
+            s.cards[2] = BuildCard(t, art, s, GameMode.Challenges, "CHALLENGES", "BIG REWARDS", pictures.challenges, pictures.challengesLocked, new Vector2(0.5f, 0.55f), 0.52f, 1125f);
             s.cards[2].SetLocked(true, ModeSelectionFlow.ChallengesUnlockLevel);
 
             s.bottomBanner = AdSlot.Build(t, s.content, AdSlotType.BottomBanner, AdPlacement.BannerMode);
@@ -73,77 +74,33 @@ namespace RealDrive.UI
 
             s.toast = ToastView.Build(t, safe); ((RectTransform)s.toast.transform).anchoredPosition = new Vector2(0f, ToastBottom);
             s.fit.targets = new[] { s.content };
+            SlantKit.Finish(s.fx, 0.4f);
             return s;
         }
 
-        static void BuildTopBar(UITheme t, ModeArt art, MenuArt menu, ModeSelectionScreen s)
+        static ModeCardView BuildCard(UITheme t, SlantArt art, ModeSelectionScreen s, GameMode mode, string title, string text, Sprite picture, Sprite lockedPicture, Vector2 focus, float delay, float from)
         {
-            s.backButton = KitFactory.ArtButton("Back", s.content, art.btnBack, BackSize);
-            UiFactory.Place((RectTransform)s.backButton.transform, TL, TL, new Vector2(BackPos.x, -BackPos.y), BackSize);
+            bool big = mode == GameMode.TaxiMissions; var r = CardRect(mode); int i = (int)mode;
+            var edge = SlantKit.Pic(mode.ToString(), s.cardsRoot, art.cardEdge); edge.raycastTarget = true; var rt = edge.rectTransform; SlantKit.PutCentred(rt, TL, r.x, r.y, r.width, r.height);
+            var v = edge.gameObject.AddComponent<ModeCardView>(); v.mode = mode; v.frame = edge; v.SetSprites(art); v.SetPictures(picture, lockedPicture);
+            v.button = edge.gameObject.AddComponent<UIButton>(); v.button.SetupSprites(art.cardEdge); SlantKit.Plate(edge, CardSlant);
+            edge.gameObject.AddComponent<SlantHit>().slant = CardSlant * SlantKit.U; s.fx.Slide(rt, delay, from, 0f);
 
-            var glow = UiFactory.CreateImage("TitleGlow", s.content, new Color(0.4f, 0.8f, 1f, 0.22f)); glow.sprite = t.glow; glow.raycastTarget = false;
-            UiFactory.Place(glow.rectTransform, TL, TL, new Vector2(150f, 30f), new Vector2(640f, 190f));
-            s.titleText = KitFactory.Text(t, "Title", s.content, "SELECT MODE", 84, TextAlignmentOptions.Left, true, new Color(0.78f, 0.93f, 1f));
-            s.titleText.outlineColor = new Color(0.05f, 0.25f, 0.55f); s.titleText.outlineWidth = 0.18f;
-            s.titleText.fontStyle = FontStyles.Italic | FontStyles.UpperCase | FontStyles.Bold;
-            s.titleText.enableVertexGradient = true; s.titleText.colorGradient = new VertexGradient(new Color(0.95f, 1f, 1f), new Color(0.95f, 1f, 1f), new Color(0.35f, 0.7f, 1f), new Color(0.35f, 0.7f, 1f));
-            s.titleText.enableAutoSizing = true; s.titleText.fontSizeMax = 84; s.titleText.fontSizeMin = 50;
-            UiFactory.Place(s.titleText.rectTransform, TL, TL, new Vector2(185f, -22f), new Vector2(720f, 100f));
+            var pic = UiFactory.CreateRect("Picture", rt); SlantKit.Put(pic, EdgeLine, EdgeLine, r.width - 2f * EdgeLine, r.height - 2f * EdgeLine);
+            v.icon = pic.gameObject.AddComponent<SlantPicture>(); v.icon.raycastTarget = false; v.icon.slant = (CardSlant - 1f) * SlantKit.U; v.icon.focus = focus; v.icon.phase = i * 0.23f; v.icon.sprite = picture;
+            SlantKit.Sweep(t, pic, CardSlant - 1f, 1.4f + (i == 0 ? 0f : 0.3f + 0.5f * i), 0.9f, big ? 200f : 130f, 0.07f);
 
-            var pill = UiFactory.CreateImage("CoinsPill", s.content, Color.white); pill.sprite = menu.coinsPill; pill.type = Image.Type.Sliced; pill.raycastTarget = false;
-            UiFactory.Place(pill.rectTransform, TR, TR, new Vector2(-105f, -38f), new Vector2(280f, 65f));
-            var coin = UiFactory.CreateImage("Coin", pill.transform, Color.white); coin.sprite = IconLibrary.Get(IconId.Coin); coin.enabled = coin.sprite != null; coin.raycastTarget = false; coin.preserveAspect = true;
-            UiFactory.Place(coin.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(58f, 58f));
-            s.coinsText = KitFactory.Text(t, "Amount", pill.transform, "0", 42, TextAlignmentOptions.Center, true, Gold);
-            s.coinsText.outlineColor = Brown; s.coinsText.outlineWidth = 0.25f; s.coinsText.enableAutoSizing = true; s.coinsText.fontSizeMax = 42; s.coinsText.fontSizeMin = 26;
-            UiFactory.Place(s.coinsText.rectTransform, MID, MID, new Vector2(26f, 1f), new Vector2(180f, 54f));
-        }
+            var pill = big ? new Vector2(200f, 86f) : new Vector2(140f, 60f);
+            v.title = SlantKit.Text(art, "Title", rt, title, SlantWeight.Black, big ? 84f : 54f, Color.white); v.title.fontSharedMaterial = art.blackShadow;
+            SlantKit.Put(v.title.rectTransform, BL, big ? 59f : 49f, big ? 91f : 55f, big ? 520f : 350f, big ? 84f : 54f);
+            v.description = SlantKit.Text(art, "Description", rt, text, SlantWeight.SemiBold, big ? 25f : 19f, SlantKit.Light, TextAlignmentOptions.Left, 1.5f);
+            SlantKit.Put(v.description.rectTransform, BL, big ? 55f : 45f, big ? 51f : 23f, big ? 515f : 330f, big ? 30f : 23f);
 
-        static ModeCardView BuildCard(UITheme t, ModeArt art, Transform parent, GameMode mode, string title, string text, Sprite picture, Sprite lockedPicture, bool shimmer)
-        {
-            var img = UiFactory.CreateImage(mode.ToString(), parent, Color.white); img.sprite = art.card; img.type = Image.Type.Sliced; img.raycastTarget = true;
-            var rt = img.rectTransform; UiFactory.Place(rt, TL, TL, CardPosition((int)mode), CardSize);
-            var v = img.gameObject.AddComponent<ModeCardView>(); v.mode = mode; v.frame = img; v.SetSprites(art, t); v.SetPictures(picture, lockedPicture);
-            v.button = img.gameObject.AddComponent<UIButton>(); v.button.SetupSprites(art.card); img.type = Image.Type.Sliced;
-
-            v.inset = UiFactory.CreateImage("Inset", rt, Color.white); v.inset.sprite = art.inset; v.inset.type = Image.Type.Sliced; v.inset.raycastTarget = false;
-            UiFactory.Place(v.inset.rectTransform, TC, TC, new Vector2(0f, -22f), WindowSize);
-            var window = UiFactory.CreateImage("Window", v.inset.transform, Color.white); window.sprite = art.inset; window.type = Image.Type.Sliced; window.raycastTarget = false;
-            var maskSize = WindowSize - Vector2.one * (2f * PictureInset);
-            UiFactory.Place(window.rectTransform, MID, MID, Vector2.zero, maskSize);
-            window.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-            v.icon = UiFactory.CreateImage("Picture", window.transform, Color.white); v.icon.sprite = picture; v.icon.raycastTarget = false;
-            float aspect = picture.rect.width / picture.rect.height;   // cover the window and keep the picture's shape: the overflow is cut off by the mask
-            var cover = new Vector2(Mathf.Max(maskSize.x, maskSize.y * aspect), Mathf.Max(maskSize.y, maskSize.x / aspect));
-            UiFactory.Place(v.icon.rectTransform, MID, MID, Vector2.zero, cover);
-            v.border = UiFactory.CreateImage("Border", v.inset.transform, Color.white); v.border.sprite = art.border; v.border.type = Image.Type.Sliced; v.border.raycastTarget = false;
-            UiFactory.Stretch(v.border.rectTransform);
-
-            v.title = KitFactory.Text(t, "Title", rt, title, 54, TextAlignmentOptions.Center, true);
-            v.title.fontStyle = FontStyles.Bold | FontStyles.Italic; v.title.outlineWidth = 0.22f; v.title.enableAutoSizing = true; v.title.fontSizeMax = 54; v.title.fontSizeMin = 40;
-            UiFactory.Place(v.title.rectTransform, TC, TC, new Vector2(0f, -340f), new Vector2(480f, 76f));
-            v.description = KitFactory.Text(t, "Description", rt, text, 25, TextAlignmentOptions.Top, false, new Color(0.84f, 0.92f, 1f));
-            v.description.enableAutoSizing = true; v.description.fontSizeMax = 25; v.description.fontSizeMin = 18; v.description.textWrappingMode = TextWrappingModes.Normal;
-            UiFactory.Place(v.description.rectTransform, TC, TC, new Vector2(0f, -418f), new Vector2(488f, 84f));
-
-            v.pill = UiFactory.CreateImage("Play", rt, Color.white); v.pill.sprite = t.Button(ButtonVariant.Green).normal; v.pill.type = Image.Type.Sliced; v.pill.raycastTarget = false;
-            UiFactory.Place(v.pill.rectTransform, BC, BC, new Vector2(0f, 33f), PlaySize);
-            if (shimmer && t.shimmerEnabled && t.shimmerStreak != null)
-            {
-                var mask = v.pill.gameObject.AddComponent<Mask>(); mask.showMaskGraphic = true;
-                var streak = UiFactory.CreateImage("Shimmer", v.pill.transform, Color.white); streak.sprite = t.shimmerStreak; streak.raycastTarget = false;
-                var sr = streak.rectTransform; sr.anchorMin = sr.anchorMax = new Vector2(0f, 0.5f); sr.pivot = MID; sr.sizeDelta = new Vector2(UIShimmer.StreakWidth, PlaySize.y);
-                streak.gameObject.SetActive(false);
-                v.shimmer = v.pill.gameObject.AddComponent<UIShimmer>(); v.shimmer.streak = streak; v.shimmer.Configure(3f, 1.1f, 0.6f, -20f, 0f);
-                v.button.shimmer = v.shimmer;
-            }
-            v.pillLabel = KitFactory.Text(t, "Label", v.pill.transform, "PLAY", 52, TextAlignmentOptions.Center, true, new Color(0.02f, 0.12f, 0.07f));
-            v.pillLabel.fontStyle = FontStyles.Bold | FontStyles.Italic; v.pillLabel.enableAutoSizing = true; v.pillLabel.fontSizeMax = 52; v.pillLabel.fontSizeMin = 34; v.pillLabel.outlineWidth = 0f;
-            UiFactory.Stretch(v.pillLabel.rectTransform);
-            v.lockIcon = UiFactory.CreateImage("Lock", v.pill.transform, Color.white); v.lockIcon.sprite = t.Icon(UiIcon.Lock); v.lockIcon.raycastTarget = false; v.lockIcon.preserveAspect = true;
-            UiFactory.Place(v.lockIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(54f, 3f), new Vector2(40f, 40f));
-            v.lockIcon.gameObject.SetActive(false);
-            if (v.shimmer != null) v.pillLabel.transform.SetAsLastSibling();
+            v.pill = SlantKit.Pic("Play", rt, art.gold); SlantKit.Put(v.pill.rectTransform, BR, big ? 59f : 47f, big ? 41f : 25f, pill.x, pill.y); SlantKit.Plate(v.pill, 22f);
+            v.pillLine = SlantKit.Pic("TopLine", v.pill.transform, art.topLine); UiFactory.Place(v.pillLine.rectTransform, TL, TL, new Vector2(27.5f, 0f), new Vector2(ModeCardView.LockedPill.x * SlantKit.U - 27.5f, 1.6f)); v.pillLine.gameObject.SetActive(false);
+            if (big) v.shimmer = SlantKit.MainSweep(t, v.pill, v.button, art.gold, 22f, 60f, 2f, 0.6f, 0.75f, 0f);
+            v.pillLabel = SlantKit.GoldLabel(art, v.pill.transform, "PLAY", big ? 50f : 35f, 22f);
+            v.lockIcon = SlantKit.Icon("Lock", v.pill.transform, art.iconLock, 32f, 14f, 24f, 30f); v.lockIcon.gameObject.SetActive(false);
             return v;
         }
 

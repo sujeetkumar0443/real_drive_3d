@@ -72,7 +72,7 @@ namespace RealDrive.UI
         public static float Lit(int block, float arc) => Mathf.Clamp01(arc * Blocks - block);
         public static Color ColourAt(int block)
         {
-            float t = (block + 0.5f) / Blocks; return t < 0.66f ? Color.Lerp(Blue, Yellow, Mathf.InverseLerp(0.38f, 0.62f, t)) : Color.Lerp(Yellow, Red, Mathf.InverseLerp(0.70f, RedFrom, t));
+            float t = (block + 0.5f) / Blocks; return t < 0.66f ? Yellow : Color.Lerp(Yellow, Red, Mathf.InverseLerp(0.70f, RedFrom, t));
         }
         /// <summary>Colour of a block; in the red area the last blocks blink softly (`blink` 0..1).</summary>
         public static Color Colour(int block, float arc, float blink)

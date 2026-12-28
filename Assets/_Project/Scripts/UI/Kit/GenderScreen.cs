@@ -1,4 +1,5 @@
 using RealDrive.Core;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -18,9 +19,8 @@ namespace RealDrive.UI
         public AdSlot adSlot;
         public DesignFit fit;
 
-        // ---- reference layout (1920x1080, top-left origin). The square ad leaves 1000 units: the block is scaled so that both cards fit beside it.
-        public const float ContentScale = 0.79f;
-        public static readonly Vector2 AdPosition = new Vector2(20f, 110f), BlockTop = new Vector2(1450f, 195f), BackPosition = new Vector2(160f, 955f);
+        // 1920x1080, top-left origin. The square ad never moves; everything else lies to its right.
+        public static readonly Vector2 AdPosition = new Vector2(20f, 110f), BackPosition = new Vector2(112f, 955f);
 
         ProfileService _profiles;
         ISceneLoader _loader;
@@ -32,11 +32,15 @@ namespace RealDrive.UI
 
         public static GenderScreen Build(UITheme t, Transform parent)
         {
+            var art = SlantArt.Need();
             var root = UiFactory.CreateRect("GenderScreen", parent); UiFactory.Stretch(root);
             root.gameObject.AddComponent<CanvasGroup>();
             var screen = root.gameObject.AddComponent<GenderScreen>();
+            var fx = root.gameObject.AddComponent<SlantFx>();
 
-            screen.BindBackground(UIBackground.Build(root, BackgroundId.SharedRoad, t.backgroundGradient));
+            var back = UIBackground.Build(root, BackgroundId.SharedRoad, t.backgroundGradient); screen.BindBackground(back);
+            back.gameObject.AddComponent<SlantZoom>().background = back;
+            SlantDialog.Dim(root, SlantDialog.Shade);
             var safe = UiFactory.CreateRect("SafeArea", root); UiFactory.Stretch(safe); safe.gameObject.AddComponent<SafeAreaFitter>();
 
             Vector2 tl = new Vector2(0f, 1f), top = new Vector2(0.5f, 1f), mid = new Vector2(0.5f, 0.5f);
@@ -44,29 +48,31 @@ namespace RealDrive.UI
             var design = UiFactory.CreateRect("Design", layout); UiFactory.Place(design, top, top, Vector2.zero, new Vector2(1920f, 1080f)); screen.fit.targets = new[] { design };
             screen.adSlot = AdSlot.Build(t, design, AdSlotType.MediumRectangle, AdPlacement.MrecGender);
             UiFactory.Place(screen.adSlot.Rect, tl, tl, new Vector2(AdPosition.x, -AdPosition.y), AdSlot.MediumRectangleSize);
-            var content = UiFactory.CreateRect("Content", design); UiFactory.Place(content, tl, top, new Vector2(BlockTop.x, -BlockTop.y), new Vector2(1100f, 1060f)); content.localScale = new Vector3(ContentScale, ContentScale, 1f);
-            screen.content = content; safe = content;
+            SlantResult.FrameAd(art, screen.adSlot);
+            var content = SlantPage.Layer("Content", design); screen.content = content;
 
-            screen.titleBanner = KitFactory.TitleBanner(t, safe, "SELECT GENDER", "CHOOSE YOUR DRIVER");
-            UiFactory.Place(screen.titleBanner, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(1000, 190));
+            screen.titleBanner = UiFactory.CreateRect("Title", content); SlantKit.Put(screen.titleBanner, 811f, 44f, 700f, 104f);
+            var title = SlantKit.MetalTitle(art, "Text", screen.titleBanner, "SELECT GENDER", 64f, 0.8f); title.alignment = TextAlignmentOptions.Center; SlantKit.Put(title.rectTransform, 0f, 0f, 700f, 72f);
+            SlantDialog.Line(art, "Subtitle", screen.titleBanner, "CHOOSE YOUR DRIVER", 0f, 76f, 700f, 28f, 20f, SlantKit.Gold, 5f);
 
             var genders = new[] { Gender.Male, Gender.Female };
             for (int i = 0; i < 2; i++)
             {
-                var card = GenderCardView.Build(t, safe, genders[i]);
-                UiFactory.Place((RectTransform)card.transform, top, mid, new Vector2((i - 0.5f) * 580f, -568f), new Vector2(GenderCardView.Width, GenderCardView.Height));
+                var card = GenderCardView.Build(t, content, genders[i]);
+                UiFactory.Place((RectTransform)card.transform, tl, mid, new Vector2((981f + i * 360f) * SlantKit.U, -400f * SlantKit.U), new Vector2(GenderCardView.Width, GenderCardView.Height));
                 screen.cards[i] = card;
             }
 
-            screen.continueButton = KitFactory.Button(t, "Continue", safe, "CONTINUE", ButtonVariant.Green, new Vector2(430, t.buttonHeight));
-            UiFactory.Place((RectTransform)screen.continueButton.transform, top, mid, new Vector2(0f, -994f), new Vector2(430, t.buttonHeight));
-            screen.skipButton = KitFactory.Button(t, "Skip", safe, "SKIP", ButtonVariant.Blue, new Vector2(220f, 84f), UiIcon.None, null, false);
-            UiFactory.Place((RectTransform)screen.skipButton.transform, top, mid, new Vector2(380f, -994f), new Vector2(220f, 84f));
+            screen.continueButton = SlantDialog.Button(art, "Continue", content, "CONTINUE", SlantDialog.Look.Gold, 816f, 708f, 400f, 84f, 42f, art.iconChevrons, true);
+            screen.skipButton = SlantDialog.Button(art, "Skip", content, "SKIP", SlantDialog.Look.Dark, 1236f, 708f, 150f, 84f, 36f);
+            SlantDialog.Shine(t, art, screen.continueButton);
+            SlantResult.Enter(fx, content, 0.15f, 240f, 0f);
 
-            screen.backButton = KitFactory.Button(t, "Back", design, "BACK", ButtonVariant.Red, new Vector2(270, t.buttonHeight), UiIcon.Back, null, false);
-            UiFactory.Place((RectTransform)screen.backButton.transform, tl, mid, new Vector2(BackPosition.x + 270f * 0.5f * ContentScale, -BackPosition.y - t.buttonHeight * 0.5f * ContentScale), new Vector2(270, t.buttonHeight));
-            var small = UiFactory.CreateRect("BackBlock", design); UiFactory.Stretch(small); var bt = (RectTransform)screen.backButton.transform; var at = bt.anchoredPosition; UiFactory.Place(small, tl, mid, at, bt.sizeDelta); small.localScale = content.localScale;   // the button animates its own scale
-            bt.SetParent(small, false); UiFactory.Place(bt, mid, mid, Vector2.zero, small.sizeDelta);
+            // BACK stays below the ad: its own block, so it slides from the left without moving the ad
+            var block = SlantPage.Layer("BackBlock", design);
+            screen.backButton = SlantDialog.Button(art, "Back", block, "BACK", SlantDialog.Look.Dark, BackPosition.x / SlantKit.U, BackPosition.y / SlantKit.U, 220f, 84f, 36f, art.iconLeft);
+            SlantResult.Enter(fx, block, 0.3f, -120f, 0f);
+            SlantKit.Finish(fx, 0.3f);
             return screen;
         }
 

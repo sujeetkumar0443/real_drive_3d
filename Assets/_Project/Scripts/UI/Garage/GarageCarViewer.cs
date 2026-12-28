@@ -27,7 +27,13 @@ namespace RealDrive.UI
         readonly List<Material> _materials = new List<Material>();
         GameObject _car;
         CarInfo _info;
-        float _fit = 1f, _appear = 1f;
+        float _fit = 1f, _appear = 1f, _length = 1f;
+        Vector3 _size;
+        float _halfWidth;   // free half width for the car, part of the screen width; 0 = no limit
+        public float Fit => _fit;
+
+        /// <summary>The car must stay between these heights of the screen (title above, car strip below), 0 = bottom.</summary>
+        public const float LowestY = 0.18f, HighestY = 0.87f;
 
         public TurntableRotator Rotator => _rotator;
         public GameObject Preview => _car;
@@ -123,8 +129,8 @@ namespace RealDrive.UI
             b.center += move;
             for (int i = 0; i < wheels.Count; i++) { var w = wheels[i]; w.center += move; wheels[i] = w; }
             AddShadow(b, wheels);
-            float length = Mathf.Max(b.size.x, b.size.z);
-            _fit = length > 0.1f ? Mathf.Clamp(FitLength / length, 0.85f, 1.15f) : 1f;
+            _length = Mathf.Max(b.size.x, b.size.z); _size = b.size;
+            Refit();
             _rotator.Reset(StartAngle);
             _appear = animate && Application.isPlaying ? 0f : 1f;
             Apply();
@@ -194,6 +200,46 @@ namespace RealDrive.UI
             turntable.localRotation = Quaternion.Euler(0f, 180f - _rotator.Angle, 0f);
             float k = Mathf.SmoothStep(0.85f, 1f, _appear) * _fit;
             turntable.localScale = new Vector3(k, k, k);
+        }
+
+        /// <summary>Puts the car at `viewportX` of the screen and keeps it `halfWidth` (part of the screen width) to each side at every angle, so it never covers the panels.</summary>
+        public void Frame(float viewportX, float halfWidth)
+        {
+            CentreAt(viewportX); _halfWidth = halfWidth; Refit(); Apply();
+        }
+
+        void Refit()
+        {
+            float fit = _length > 0.1f ? Mathf.Min(FitLength / _length, 1.15f) : 1f;
+            if (_car != null && viewCamera != null && turntable != null && _halfWidth > 0f)
+                for (int pass = 0; pass < 3; pass++) fit *= Mathf.Min(1f, Room(fit));
+            _fit = fit;
+        }
+
+        /// <summary>How much of the free space the turning car uses at this scale: below 1 = it is too large by that factor.</summary>
+        float Room(float scale)
+        {
+            var cam = viewCamera.transform; var origin = turntable.position;
+            float tan = Mathf.Tan(viewCamera.fieldOfView * 0.5f * Mathf.Deg2Rad), aspect = viewCamera.aspect;
+            var mid = cam.InverseTransformPoint(origin); float centreX = 0.5f + mid.x / mid.z / (2f * tan * aspect), baseY = 0.5f + mid.y / mid.z / (2f * tan);
+            float wide = 0f, high = 0f, low = 0f;
+            float w = _size.x * 0.5f, h = _size.y, l = _size.z * 0.5f;
+            // the car's outline without the empty corners of its box
+            var outline = new[] { new Vector3(w, 0.5f * h, 0.72f * l), new Vector3(0.66f * w, 0.5f * h, l), new Vector3(0.8f * w, h, 0.45f * l), new Vector3(w, 0f, 0.72f * l) };
+            for (int yaw = 0; yaw < 360; yaw += 15)
+            {
+                var turn = Quaternion.Euler(0f, yaw, 0f);
+                foreach (var o in outline)
+                    for (int side = 0; side < 4; side++)
+                    {
+                        var p = cam.InverseTransformPoint(origin + turn * new Vector3((side & 1) == 0 ? o.x : -o.x, o.y, (side & 2) == 0 ? o.z : -o.z) * scale);
+                        wide = Mathf.Max(wide, Mathf.Abs(0.5f + p.x / p.z / (2f * tan * aspect) - centreX));
+                        float y = 0.5f + p.y / p.z / (2f * tan); high = Mathf.Max(high, y - baseY); low = Mathf.Max(low, baseY - y);
+                    }
+            }
+            float room = _halfWidth / Mathf.Max(wide, 1e-4f);
+            room = Mathf.Min(room, (HighestY - baseY) / Mathf.Max(high, 1e-4f));
+            return Mathf.Min(room, (baseY - LowestY) / Mathf.Max(low, 1e-4f));
         }
 
         /// <summary>Moves car and pedestal so they appear at this horizontal viewport position (0..1).</summary>

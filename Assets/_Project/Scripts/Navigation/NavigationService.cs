@@ -6,11 +6,14 @@ namespace RealDrive.Navigation
 {
     /// <summary>
     /// GPS: owns the current route to the current target (pickup, then drop-off), tracks progress along it each frame (no allocation), re-routes when the car leaves the route
-    /// (more than 25 m away for 2 s, 1.5 s cooldown) and raises beep events 150 m and 40 m before a turn. Pure logic, no scene objects.
+    /// (more than 25 m away for 2 s, 1.5 s cooldown; at once when the car was moved) and raises beep events 150 m and 40 m before a turn. Pure logic, no scene objects.
     /// </summary>
     public sealed class NavigationService
     {
         public const float OffRouteDistance = 25f, OffRouteSeconds = 2f, RerouteCooldown = 1.5f, FarBeep = 150f, NearBeep = 40f, DestinationAhead = 50f;
+
+        /// <summary>A car that is this far (m) from where it was in the last update did not drive there, it was moved (put back on the road, test tools). At 120 mph and 10 pictures per second it drives 5 m.</summary>
+        public const float JumpDistance = 30f;
 
         /// <summary>A car this far (m) above or below the route is on another road.</summary>
         public const float OffLevelHeight = 4f;
@@ -19,7 +22,7 @@ namespace RealDrive.Navigation
         public readonly NavRoute Route = new NavRoute();
 
         Vector2 _target; float _targetY;
-        int _idx, _turnIdx, _hint;
+        int _idx, _turnIdx, _hint; Vector2 _last; bool _hasLast;
         float _offTime, _lastAttempt = float.NegativeInfinity;
         int _beepTurn = -1, _beepStage;
 
@@ -49,7 +52,7 @@ namespace RealDrive.Navigation
         /// <summary>New target (world position) and an immediate route from the car's pose.</summary>
         public bool SetTarget(Vector3 target, Vector3 position, Vector3 forward, float time = 0f)
         {
-            _target = new Vector2(target.x, target.z); _targetY = target.y; HasTarget = true;
+            _target = new Vector2(target.x, target.z); _targetY = target.y; HasTarget = true; _hasLast = false;
             return Compute(position, forward, time, true);
         }
 
@@ -71,6 +74,9 @@ namespace RealDrive.Navigation
         public void Update(Vector3 position, Vector3 forward, float dt, float time)
         {
             if (!HasTarget) return;
+            // the progress below only looks near the last point: after a jump it would show the old turn until the off-route time is over
+            var here = new Vector2(position.x, position.z); bool jumped = _hasLast && (here - _last).sqrMagnitude > JumpDistance * JumpDistance; _last = here; _hasLast = true;
+            if (jumped) { Compute(position, forward, time, false); return; }
             if (!Route.Valid)
             {
                 if (time - _lastAttempt >= RerouteCooldown) Compute(position, forward, time, false);

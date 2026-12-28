@@ -12,7 +12,7 @@ namespace RealDrive.EditorTools
     /// Batch: -buildTarget Android -executeMethod RealDrive.EditorTools.AndroidBuild.BuildTestApk</summary>
     public static class AndroidBuild
     {
-        public const string OutputPath = @"C:\Users\jeelj\Desktop\Unity Games\_apk\RealDrive3D_test.apk";
+        public const string OutputPath = @"C:\Users\jeelj\Desktop\Unity Games\_apk\OpenCityTaxi_test.apk";
 
         [MenuItem("Real Drive/Build Android APK (test)")]
         public static void BuildTestApk()

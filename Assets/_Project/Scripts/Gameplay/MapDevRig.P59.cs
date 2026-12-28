@@ -63,7 +63,7 @@ namespace RealDrive.Gameplay
 
         static T Find<T>() where T : UnityEngine.Object => FindAnyObjectByType<T>();
 
-        IEnumerator Start() { Application.logMessageReceived += OnLog; yield return Ads65 ? Flow65() : Flow(); Put($"{(_failed ? "FLOW FAILED" : "FLOW COMPLETE")}: errors {_errors}, warnings {_warnings}"); Application.logMessageReceived -= OnLog; UnityEditor.EditorApplication.Exit(_failed ? 1 : 0); }
+        IEnumerator Start() { Application.logMessageReceived += OnLog; if (!Ads65) StartCoroutine(CloseAds71()); yield return Ads65 ? Flow65() : Flow(); Put($"{(_failed ? "FLOW FAILED" : "FLOW COMPLETE")}: errors {_errors}, warnings {_warnings}"); Application.logMessageReceived -= OnLog; UnityEditor.EditorApplication.Exit(_failed ? 1 : 0); }
 
         bool Check(bool ok, string what) { Put((ok ? "ok: " : "FAILED: ") + what); if (!ok) _failed = true; return ok; }
 

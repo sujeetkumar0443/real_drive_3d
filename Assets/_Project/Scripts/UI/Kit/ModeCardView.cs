@@ -6,38 +6,41 @@ using UnityEngine.UI;
 
 namespace RealDrive.UI
 {
-    /// <summary>One card of the Mode Selection screen. The whole card is the button (UIButton gives the press scale); the PLAY pill is only a picture of it.</summary>
+    /// <summary>One card of the Mode Selection screen. The whole card is the button (UIButton gives the press scale); the PLAY plate is only a picture of it.</summary>
     public sealed class ModeCardView : MonoBehaviour
     {
+        /// <summary>The PLAY plate becomes this large (layout pixels) when it shows a lock and the unlock level.</summary>
+        public static readonly Vector2 LockedPill = new Vector2(176f, 58f);
+
         public GameMode mode;
         public UIButton button;
-        public Image frame, inset, icon, border, pill, lockIcon;   // icon = the card picture
+        [Tooltip("The slanted card; its edge is the coloured rim.")] public Image frame;
+        [Tooltip("The card picture.")] public SlantPicture icon;
+        public Image pill, pillLine, lockIcon;
         public TextMeshProUGUI title, description, pillLabel;
         public UIShimmer shimmer;
         public bool Locked { get; private set; }
 
-        [SerializeField] Sprite _card, _cardLocked, _inset, _insetLocked, _pillOn, _pillOff;   // set by SetSprites at build time; serialized
-        [SerializeField] Sprite _border, _borderLocked, _picture, _pictureLocked;
+        [SerializeField] Sprite _card, _cardLocked, _pillOn, _pillOff;   // set by SetSprites at build time; serialized
+        [SerializeField] Sprite _picture, _pictureLocked;
+        [SerializeField] Vector2 _pillSize;
 
         public void SetPictures(Sprite picture, Sprite locked) { _picture = picture; _pictureLocked = locked; }
 
-        public void SetSprites(ModeArt art, UITheme t) { _card = art.card; _cardLocked = art.cardLocked; _inset = art.inset; _insetLocked = art.insetLocked; _border = art.border; _borderLocked = art.borderLocked; _pillOn = t.Button(ButtonVariant.Green).normal; _pillOff = t.Button(ButtonVariant.Green).disabled; }
+        public void SetSprites(SlantArt art) { _card = art.cardEdge; _cardLocked = art.steelEdge; _pillOn = art.gold; _pillOff = art.glass; }
 
-        /// <summary>Locked = grey frame, darkened picture, grey pill with a lock and the unlock level. Unlocked = the normal blue / green look. Set on binding only.</summary>
+        /// <summary>Locked = steel rim, darkened picture, glass plate with a lock and the unlock level. Unlocked = gold rim and gold PLAY. Set on binding only.</summary>
         public void SetLocked(bool locked, int unlockLevel)
         {
+            if (_pillSize == Vector2.zero) _pillSize = pill.rectTransform.sizeDelta;
             Locked = locked;
-            frame.sprite = locked ? _cardLocked : _card;
-            inset.sprite = locked ? _insetLocked : _inset;
-            border.sprite = locked ? _borderLocked : _border;
+            var edge = locked ? _cardLocked : _card; frame.sprite = edge; button.SetupSprites(edge); SlantKit.Plate(frame, ModeSelectionScreen.CardSlant);   // the button puts its own sprite back on release
             icon.sprite = locked ? _pictureLocked : _picture;
-            description.color = locked ? new Color(0.78f, 0.82f, 0.9f) : new Color(0.84f, 0.92f, 1f);
-            pill.sprite = locked ? _pillOff : _pillOn;
-            lockIcon.gameObject.SetActive(locked);
+            pill.sprite = locked ? _pillOff : _pillOn; SlantKit.Plate(pill, locked ? SlantKit.Slant : 22f); pill.rectTransform.sizeDelta = locked ? LockedPill * SlantKit.U : _pillSize;
+            pillLine.gameObject.SetActive(locked); lockIcon.gameObject.SetActive(locked);
             pillLabel.text = locked ? "LEVEL " + unlockLevel : "PLAY";
-            pillLabel.color = locked ? Color.white : new Color(0.02f, 0.12f, 0.07f);
-            pillLabel.outlineWidth = locked ? 0.2f : 0f;
-            var r = pillLabel.rectTransform; r.offsetMin = new Vector2(locked ? 100f : 30f, 0f); r.offsetMax = new Vector2(-30f, 0f);
+            pillLabel.color = locked ? Color.white : SlantKit.Ink; pillLabel.fontSizeMax = (locked ? 30f : mode == GameMode.TaxiMissions ? 50f : 35f) * SlantKit.U;
+            var r = pillLabel.rectTransform; r.offsetMin = new Vector2(locked ? 80f : 16f, 0f); r.offsetMax = new Vector2(locked ? -20f : -16f, 0f);
         }
     }
 }

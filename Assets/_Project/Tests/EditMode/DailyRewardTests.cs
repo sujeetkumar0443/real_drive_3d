@@ -196,15 +196,12 @@ namespace RealDrive.Tests
 
         [Test] public void Cards_HaveTheRewardsAndIcons()
         {
-            var s = MakeScreen(Svc(new SaveService(_dir)), null);
-            string[] amounts = { "+100", "+200", "+300", "+500", "+750", "+1000" };
-            for (int i = 0; i < 6; i++) { Assert.AreEqual(amounts[i], s.cards[i].amount.text); Assert.AreEqual("DAY 0" + (i + 1), s.cards[i].header.text); }
-            Assert.AreSame(IconLibrary.Get(IconId.Coin), s.cards[0].icon.sprite); Assert.AreSame(IconLibrary.Get(IconId.Coin), s.cards[2].icon.sprite);
-            Assert.AreSame(IconLibrary.Get(IconId.CoinBag), s.cards[3].icon.sprite); Assert.AreSame(IconLibrary.Get(IconId.CoinBag), s.cards[5].icon.sprite);
-            var d7 = s.cards[6]; Assert.IsTrue(d7.IsWide); Assert.AreEqual(533f, ((RectTransform)d7.transform).sizeDelta.x); Assert.AreEqual("+1500", d7.amount2.text); Assert.AreEqual("+ FREE CAR!", d7.freeCarText.text);
-            Assert.AreSame(IconLibrary.Get(IconId.CarGarage), d7.icon.sprite); Assert.AreSame(IconLibrary.Get(IconId.CoinBag), d7.icon2.sprite); Assert.IsTrue(d7.offerTag.activeSelf);
-            Assert.AreEqual(1180f, s.panel.sizeDelta.x); Assert.AreEqual(860f, s.panel.sizeDelta.y);
-            Assert.AreEqual(new Vector2(40f + 3 * 283f, -178f), ((RectTransform)s.cards[3].transform).anchoredPosition); Assert.AreEqual(((RectTransform)s.cards[2].transform).anchoredPosition.x, ((RectTransform)s.cards[6].transform).anchoredPosition.x, "Day 7 spans columns 3 and 4");
+            var s = MakeScreen(Svc(new SaveService(_dir)), null); var art = SlantArt.Need();
+            for (int i = 0; i < 6; i++) { Assert.AreEqual("+" + DailyRewardService.Rewards[i].ToString("N0"), s.cards[i].amount.text); Assert.AreEqual("DAY " + (i + 1), s.cards[i].header.text); }
+            Assert.AreSame(art.coin, s.cards[0].icon.sprite); Assert.AreSame(art.coinStack, s.cards[1].icon.sprite); Assert.AreSame(art.coinStack, s.cards[2].icon.sprite);
+            Assert.AreSame(art.pouch, s.cards[3].icon.sprite); Assert.AreSame(art.pouch, s.cards[5].icon.sprite);
+            var d7 = s.cards[6]; Assert.IsTrue(d7.IsWide); Assert.AreEqual(765f, ((RectTransform)d7.transform).sizeDelta.x); Assert.AreEqual("+" + 1500.ToString("N0"), d7.amount2.text); Assert.AreEqual("+ FREE CAR", d7.freeCarText.text); Assert.AreEqual("DAY 7  BIG REWARD", d7.header.text);
+            Assert.AreSame(art.cityTaxi, d7.icon.sprite); Assert.AreSame(art.pouch, d7.icon2.sprite);
         }
 
         [Test] public void Claim_ShowsPopup_PaysAtOnce_OkMarksClaimed_AndContinuesToMainMenu()
@@ -294,19 +291,17 @@ namespace RealDrive.Tests
             Assert.AreEqual(coins, new ProgressStore(save, ProfileService.ProgressKey(1)).Coins, "no double credit");
         }
 
-        [Test] public void Layout_NoAd_AndPanelInPlace_At1920And2400()
+        [Test] public void Layout_NoAd_AndCardsInPlace_At1920And2400()
         {
             foreach (var (w, h) in new[] { (1920f, 1080f), (2146f, 966f) })
             {
                 var s = MakeScreen(Svc(new SaveService(_dir + w)), null, w, h);
                 Assert.AreEqual(0, s.GetComponentsInChildren<AdSlot>(true).Length, "PROMPT_65: no ad on Daily Reward");
-                var panel = WorldRect(s.panel); var back = WorldRect((RectTransform)s.backButton.transform);
-                Assert.IsFalse(back.Overlaps(panel), "back/panel");
+                var back = WorldRect((RectTransform)s.backButton.transform); var claim = WorldRect((RectTransform)s.claimButton.transform);
                 var screen = new Rect(-w / 2f, -h / 2f, w, h);
-                foreach (var r in new[] { panel, back }) Assert.IsTrue(screen.Contains(r.min) && screen.Contains(r.max), "inside the screen " + w);
-                if (w == 1920f) { Assert.AreEqual(700f - 960f, panel.xMin, 0.01f, "panel x700"); Assert.AreEqual(540f - 140f, panel.yMax, 0.01f, "panel y140"); }
-                else Assert.Less(s.fit.Scale, 1f);
-                foreach (var c in s.cards) { var r = WorldRect((RectTransform)c.transform); Assert.IsTrue(panel.Contains(r.min) && panel.Contains(r.max), "card " + c.day + " inside the panel at " + w); }
+                foreach (var r in new[] { back, claim }) Assert.IsTrue(screen.Contains(r.min) && screen.Contains(r.max), "inside the screen " + w);
+                if (w == 1920f) Assert.AreEqual(1f, s.fit.Scale); else Assert.Less(s.fit.Scale, 1f);
+                foreach (var c in s.cards) { var r = WorldRect((RectTransform)c.transform); Assert.IsTrue(screen.Contains(r.min) && screen.Contains(r.max), "card " + c.day + " on the screen at " + w); Assert.IsFalse(r.Overlaps(back) || r.Overlaps(claim), "card " + c.day); }
             }
         }
     }

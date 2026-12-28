@@ -50,7 +50,7 @@ namespace RealDrive.Tests
             Assert.IsNotNull(prefab, "build it: Real Drive > UI > Build Loading Screen");
             var s = prefab.GetComponent<LoadingScreen>(); Assert.IsNotNull(s);
             Assert.IsNotNull(s.progress, "progress bar"); Assert.IsNotNull(s.progress.fill, "bar fill");
-            Assert.IsNotNull(s.titleText); Assert.IsNotNull(s.loadingText); Assert.IsNotNull(s.percentText); Assert.IsNotNull(s.tipText); Assert.IsNotNull(s.versionText);
+            Assert.IsNotNull(s.logo, "logo"); Assert.IsNotNull(s.loadingText); Assert.IsNotNull(s.percentText); Assert.IsNotNull(s.tipText); Assert.IsNotNull(s.versionText);
             StringAssert.Contains("LOADING", s.loadingText.text); StringAssert.StartsWith("V", s.versionText.text);
             var bg = prefab.transform.Find("Background"); Assert.IsNotNull(bg, "Background object");
             var ui = bg.GetComponent<UIBackground>(); Assert.IsNotNull(ui); Assert.IsNotNull(ui.Picture.sprite, "library picture");

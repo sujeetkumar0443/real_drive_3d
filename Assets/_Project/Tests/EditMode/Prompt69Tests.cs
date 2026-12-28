@@ -198,7 +198,7 @@ namespace RealDrive.Tests
         // ================================================================== picture and layout
         [Test] public void Texts_AsApproved()
         {
-            var s = Screen(null, null, null); Assert.AreEqual("PRIVACY POLICY", s.titleText.text); Assert.AreEqual("WELCOME TO REAL DRIVE 3D!", s.welcomeText.text); Assert.AreEqual("READ PRIVACY POLICY", s.linkText.text); Assert.AreEqual("CLOSE", s.closeButton.label.text); Assert.AreEqual("ACCEPT", s.acceptButton.label.text);
+            var s = Screen(null, null, null); Assert.AreEqual("PRIVACY POLICY", s.titleText.text); Assert.AreEqual("WELCOME TO OPEN CITY TAXI!", s.welcomeText.text); Assert.AreEqual("READ PRIVACY POLICY", s.linkText.text); Assert.AreEqual("CLOSE", s.closeButton.label.text); Assert.AreEqual("ACCEPT", s.acceptButton.label.text);
             Assert.AreEqual("PLEASE READ OUR PRIVACY POLICY BEFORE YOU START. THE ADS AND ANALYTICS SERVICES IN THIS GAME MAY COLLECT DEVICE DATA, SUCH AS YOUR ADVERTISING ID.", s.bodyText.text.Replace('\n', ' ')); Assert.IsNotNull(s.shield.sprite);
         }
 

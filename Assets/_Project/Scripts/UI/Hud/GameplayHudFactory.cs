@@ -65,16 +65,25 @@ namespace RealDrive.UI
             return tx;
         }
 
-        // ------------------------------------------------------------------ pads
-        static HudPad Pad(GameplayHudArt art, Transform cluster, float ax, float ay, string name, Rect r, Sprite face, Sprite icon, float iconSize, bool tap)
+        // ------------------------------------------------------------------ pads (PROMPT_78: round base + symbol, pedals without a box)
+        static HudPad Pad(GameplayHudArt art, Transform cluster, float ax, float ay, string name, Rect r, Sprite symbol, bool tap)
         {
             var root = Node(name, cluster); Slot(root, ax, ay, r);
-            var shadow = Img(root, "Shadow", art.Packed(art.padShadow), false, true); var sr = shadow.rectTransform; sr.anchorMin = Vector2.zero; sr.anchorMax = Vector2.one; sr.offsetMin = new Vector2(-14f, -18f); sr.offsetMax = new Vector2(14f, 10f);
-            var f = Img(root, "Face", art.Packed(face), true, true); UiFactory.Stretch(f.rectTransform);
-            var glow = Img(root, "Glow", art.Packed(art.padRing), false, true, PadGlowYellow); UiFactory.Stretch(glow.rectTransform); glow.gameObject.SetActive(false);
-            if (icon != null) { var ic = Img(root, "Icon", art.Packed(icon)); Centre(ic.rectTransform, new Vector2(iconSize, iconSize), Vector2.zero); }
+            var glow = Img(root, "Glow", art.Packed(art.buttonGlow), false, false, PadGlowYellow); Centre(glow.rectTransform, r.size * 1.4f, Vector2.zero); glow.gameObject.SetActive(false);
+            var f = Img(root, "Face", art.Packed(art.roundButton), true, false); Centre(f.rectTransform, r.size * HudLayout.ButtonArt, Vector2.zero); f.color = HudPad.NormalTint;
+            var ic = Img(root, "Icon", symbol); Centre(ic.rectTransform, r.size * HudLayout.SymbolSize, Vector2.zero);
             var pad = root.gameObject.AddComponent<HudPad>();
-            pad.face = f; pad.glow = glow; pad.visual = root; pad.tap = tap;
+            pad.face = f; pad.glow = glow; pad.visual = root; pad.tap = tap; pad.symbol = ic;
+            return pad;
+        }
+
+        static HudPad Pedal(GameplayHudArt art, Transform cluster, string name, Rect r, Sprite picture, float extraTouch)
+        {
+            var root = Node(name, cluster); Slot(root, 1f, 0f, r);
+            var f = Img(root, "Face", art.Packed(picture), true, false); UiFactory.Stretch(f.rectTransform); f.color = HudPad.NormalTint;
+            f.raycastPadding = new Vector4(-extraTouch, -10f, -extraTouch, -10f);
+            var pad = root.gameObject.AddComponent<HudPad>();
+            pad.face = f; pad.visual = root;
             return pad;
         }
 
@@ -117,25 +126,26 @@ namespace RealDrive.UI
 
             // ---------------------------------------------------------------- top-left
             var pause = Node("Pause", tl); Slot(pause, 0f, 1f, HudLayout.Pause);
-            var pauseImg = Img(pause, "Face", I(IconId.Pause), true); UiFactory.Stretch(pauseImg.rectTransform);
+            var pauseImg = Img(pause, "Face", art.Packed(art.roundButton), true); Centre(pauseImg.rectTransform, HudLayout.Pause.size * HudLayout.ButtonArt, Vector2.zero); pauseImg.color = HudPad.NormalTint;
+            var pauseSym = Img(pause, "Icon", art.Packed(art.symPause)); Centre(pauseSym.rectTransform, HudLayout.Pause.size * HudLayout.SymbolSize, Vector2.zero);
             hud.pausePad = pause.gameObject.AddComponent<HudPad>(); hud.pausePad.face = pauseImg; hud.pausePad.visual = pause; hud.pausePad.tap = true;
 
-            var coins = Img(tl, "CoinsPill", pill, false, true); Slot(coins.rectTransform, 0f, 1f, HudLayout.Coins);
+            var coins = Img(tl, "CoinsPill", art.Packed(art.panelCoins), false, false); coins.preserveAspect = false; Slot(coins.rectTransform, 0f, 1f, HudLayout.Coins);
             var coinIcon = Img(coins.transform, "Icon", I(IconId.Coin)); Centre(coinIcon.rectTransform, new Vector2(48, 48), new Vector2(-HudLayout.Coins.width * 0.5f + 40f, 0f));
             hud.coinsText = Label(t, "Coins", Holder(xtl, "CoinsPill", 0f, 1f, HudLayout.Coins), "0", 40, TextAlignmentOptions.Center, Gold); Centre(hud.coinsText.rectTransform, new Vector2(150, 56), new Vector2(26f, 0f));
 
-            var timer = Img(tl, "TimerPill", pill, false, true); Slot(timer.rectTransform, 0f, 1f, HudLayout.Timer); hud.timerObject = timer.gameObject;
+            var timer = Img(tl, "TimerPill", art.Packed(art.panelTimer), false, false); timer.preserveAspect = false; Slot(timer.rectTransform, 0f, 1f, HudLayout.Timer); hud.timerObject = timer.gameObject;
             var stop = Img(timer.transform, "Icon", I(IconId.Stopwatch)); Centre(stop.rectTransform, new Vector2(48, 48), new Vector2(-HudLayout.Timer.width * 0.5f + 38f, 0f));
             var timerHolder = Holder(ytl, "TimerPill", 0f, 1f, HudLayout.Timer);
             hud.timerText = Label(t, "Time", timerHolder, "00:00", 40, TextAlignmentOptions.Center, Color.white); Centre(hud.timerText.rectTransform, new Vector2(140, 56), new Vector2(26f, 0f));
 
             // passenger card
-            var card = Img(tl, "PassengerCard", art.Packed(t.panel), false, true, new Color(0.5f, 0.74f, 0.82f, 0.98f)); Slot(card.rectTransform, 0f, 1f, HudLayout.Passenger); hud.passengerObject = card.gameObject;
+            var card = Img(tl, "PassengerCard", art.Packed(art.panelCard), false, false); card.preserveAspect = false; Slot(card.rectTransform, 0f, 1f, HudLayout.Passenger); hud.passengerObject = card.gameObject;
             var cardTexts = Holder(xtl, "PassengerCard", 0f, 1f, HudLayout.Passenger);
             var ring = Img(card.transform, "FaceRing", circle, false, false, new Color(0.2f, 0.78f, 0.95f)); SlotTL(ring.rectTransform, HudLayout.FaceRing);
             hud.moodFace = Img(ring.transform, "Face", I(IconId.MoodHappy)); Centre(hud.moodFace.rectTransform, new Vector2(94, 94), Vector2.zero);
             hud.SetFaceSprites(I(IconId.MoodHappy), I(IconId.MoodNeutral), I(IconId.MoodAngry));
-            var lab = Label(t, "Label", cardTexts, "PASSENGER", 24, TextAlignmentOptions.Left, Cyan, false); SlotTL(lab.rectTransform, HudLayout.PassengerLabel);
+            var lab = Label(t, "Label", cardTexts, "PASSENGER", 24, TextAlignmentOptions.Left, Gold, false); SlotTL(lab.rectTransform, HudLayout.PassengerLabel);
             var track = Img(card.transform, "MoodTrack", art.Packed(art.moodTrack), false, true); SlotTL(track.rectTransform, HudLayout.MoodBar);
             var fill = Img(track.transform, "Fill", art.Packed(art.moodFill), false, true); var mr = fill.rectTransform;
             mr.anchorMin = new Vector2(0f, 0f); mr.anchorMax = new Vector2(0f, 1f); mr.pivot = new Vector2(0f, 0.5f);
@@ -154,7 +164,7 @@ namespace RealDrive.UI
             hud.dropText = Label(t, "Drop", cardTexts, "-0%", 34, TextAlignmentOptions.Center, GameplayHud.MoodRed); SlotTL(hud.dropText.rectTransform, new Rect(228, 96, 130, 44)); hud.dropText.gameObject.SetActive(false);
 
             // ---------------------------------------------------------------- top-centre
-            var banner = KitFactory.Banner(t, "MissionBanner", tc, HudLayout.Mission.size); Slot(banner.rectTransform, 0.5f, 1f, HudLayout.Mission); hud.bannerObject = banner.gameObject; banner.sprite = art.Packed(banner.sprite);
+            var banner = KitFactory.Banner(t, "MissionBanner", tc, HudLayout.Mission.size); Slot(banner.rectTransform, 0.5f, 1f, HudLayout.Mission); hud.bannerObject = banner.gameObject; banner.sprite = art.Packed(art.panelBanner); banner.type = Image.Type.Simple; banner.color = Color.white; banner.preserveAspect = false;
             var bannerText = Holder(xtc, "MissionBanner", 0.5f, 1f, HudLayout.Mission);
             hud.missionText = Label(t, "Text", bannerText, "PICK UP THE PASSENGER", 43, TextAlignmentOptions.Center, Color.white, true, false); UiFactory.Stretch(hud.missionText.rectTransform);
             hud.missionText.rectTransform.offsetMin = new Vector2(36f, 0f); hud.missionText.rectTransform.offsetMax = new Vector2(-36f, 0f);
@@ -163,11 +173,11 @@ namespace RealDrive.UI
             var route = Node("Route", mtc); UiFactory.Stretch(route); hud.routeObject = route.gameObject;
             // PROMPT_56: a dark plate under the distance. An outline set here lives in a temporary font material that no prefab saves, and a stored outline material would cost a third SetPass call; the plate is on the atlas like the other pictures.
             // PROMPT_63: solid dark blue, with a border in the colour of the target
-            var plate = Img(route, "DistancePlate", art.Packed(art.distPlate), false, true); Slot(plate.rectTransform, 0.5f, 1f, HudLayout.DistancePlate);
-            hud.distanceBorder = Img(plate.transform, "Border", art.Packed(art.distRing), false, true, GameplayHud.ZoneYellow); UiFactory.Stretch(hud.distanceBorder.rectTransform);
-            hud.routeArrow = Img(route, "Arrow", I(IconId.RouteArrow)); Slot(hud.routeArrow.rectTransform, 0.5f, 1f, HudLayout.RouteArrow);
+            var plate = Img(route, "DistancePlate", art.Packed(art.distPlate)); plate.preserveAspect = false; Slot(plate.rectTransform, 0.5f, 1f, HudLayout.DistancePlate);
+            hud.distanceBorder = Img(plate.transform, "Border", art.Packed(art.distRing), false, false, GameplayHud.ZoneYellow); UiFactory.Stretch(hud.distanceBorder.rectTransform); hud.distanceBorder.preserveAspect = false;
+            hud.routeArrow = Img(route, "Arrow", I(IconId.RouteArrow), false, false, Gold); Slot(hud.routeArrow.rectTransform, 0.5f, 1f, HudLayout.RouteArrow);
             hud.routeArrow.rectTransform.pivot = new Vector2(0.5f, 0.5f); hud.routeArrow.rectTransform.anchoredPosition += new Vector2(HudLayout.RouteArrow.width * 0.5f, -HudLayout.RouteArrow.height * 0.5f);
-            hud.distanceText = Label(t, "Distance", ytc, "450 M", 36, TextAlignmentOptions.Center, Color.white, true, false); Slot(hud.distanceText.rectTransform, 0.5f, 1f, HudLayout.Distance);
+            hud.distanceText = Label(t, "Distance", ytc, "350 FT", 36, TextAlignmentOptions.Center, Color.white, true, false); Slot(hud.distanceText.rectTransform, 0.5f, 1f, HudLayout.Distance);
             route.gameObject.SetActive(false); hud.distanceText.gameObject.SetActive(false);
 
             // PROMPT_63: progress ring with person or flag, and the slanted plate below it
@@ -203,19 +213,19 @@ namespace RealDrive.UI
             mv.compass = Img(box, "Compass", art.Packed(art.compassDisc)); SlotTL(mv.compass.rectTransform, InBox(HudLayout.MapCompass)); mv.compassNeedle = Img(mv.compass.transform, "Needle", art.Packed(art.compassNeedle)); Centre(mv.compassNeedle.rectTransform, HudLayout.MapCompass.size, Vector2.zero);
             mv.SetSprites(art.Packed(art.turnRight), art.Packed(art.turnStraight), System.Array.ConvertAll(art.mapPlaces, art.Packed));
             var plateTexts = Holder(ytr, "MapPlate", 1f, 1f, HudLayout.MapPlate); mv.plateTexts = plateTexts.gameObject; Rect InPlate(Rect r) => new Rect(r.x - HudLayout.MapPlate.x, r.y - HudLayout.MapPlate.y, r.width, r.height);
-            mv.turnText = Label(t, "Distance", plateTexts, "170 M", 27, TextAlignmentOptions.Center, Color.white, true, false); SlotTL(mv.turnText.rectTransform, InPlate(HudLayout.MapTurnText)); mv.turnText.enableAutoSizing = true; mv.turnText.fontSizeMax = 27; mv.turnText.fontSizeMin = 16;
+            mv.turnText = Label(t, "Distance", plateTexts, "550 FT", 27, TextAlignmentOptions.Center, Color.white, true, false); SlotTL(mv.turnText.rectTransform, InPlate(HudLayout.MapTurnText)); mv.turnText.enableAutoSizing = true; mv.turnText.fontSizeMax = 27; mv.turnText.fontSizeMin = 16;
             mv.placeText = Label(t, "Place", plateTexts, "FREE ROAM", 24, TextAlignmentOptions.Center, Color.white, true, false); SlotTL(mv.placeText.rectTransform, InPlate(HudLayout.MapPlaceText)); mv.placeText.enableAutoSizing = true; mv.placeText.fontSizeMax = 24; mv.placeText.fontSizeMin = 12; mv.placeText.textWrappingMode = TextWrappingModes.NoWrap;
             mv.ShowPlace("FREE ROAM");
             // left column: camera, lights, horn, hand brake (PROMPT_57)
-            hud.cameraPad = Pad(art, tl, 0f, 1f, "Camera", HudLayout.Camera, art.pad, I(IconId.CameraSwitch), HudLayout.CameraIcon, true);
-            hud.lightsPad = Pad(art, tl, 0f, 1f, "Headlights", HudLayout.Lights, art.pad, I(IconId.Headlights), HudLayout.LightsIcon, true);
-            hud.hornPad = Pad(art, tl, 0f, 1f, "Horn", HudLayout.Horn, art.pad, art.HornSprite, HudLayout.HornIcon, false);
-            hud.handbrakePad = Pad(art, tl, 0f, 1f, "Handbrake", HudLayout.Handbrake, art.pad, I(IconId.Handbrake), HudLayout.HandbrakeIcon, false);
+            hud.cameraPad = Pad(art, tl, 0f, 1f, "Camera", HudLayout.Camera, art.Packed(art.symCam), true);
+            hud.lightsPad = Pad(art, tl, 0f, 1f, "Headlights", HudLayout.Lights, art.Packed(art.symLight), true); hud.lightsPad.SetOn(false);
+            hud.hornPad = Pad(art, tl, 0f, 1f, "Horn", HudLayout.Horn, art.Packed(art.symHorn), false);
+            hud.handbrakePad = Pad(art, tl, 0f, 1f, "Handbrake", HudLayout.Handbrake, art.Packed(art.symBrk), false); hud.handbrakePad.glowWhileHeld = true; hud.handbrakePad.SetOn(false);
 
             // ---------------------------------------------------------------- bottom-left: steering
             var sg = Node("Steering", bl); UiFactory.Stretch(sg); hud.steerGroup = sg.gameObject;
-            hud.steerLeftPad = Pad(art, sg, 0f, 0f, "SteerLeft", HudLayout.SteerLeft, art.pad, I(IconId.SteerLeft), HudLayout.SteerIcon, false);
-            hud.steerRightPad = Pad(art, sg, 0f, 0f, "SteerRight", HudLayout.SteerRight, art.pad, I(IconId.SteerRight), HudLayout.SteerIcon, false);
+            hud.steerLeftPad = Pad(art, sg, 0f, 0f, "SteerLeft", HudLayout.SteerLeft, art.Packed(art.symLeft), false);
+            hud.steerRightPad = Pad(art, sg, 0f, 0f, "SteerRight", HudLayout.SteerRight, art.Packed(art.symRight), false);
 
             // WHEEL: the wheel on its own nested canvas (it turns every frame), the touch circle is an invisible parent that never turns
             hud.wheelGroup = wg.gameObject; wg.gameObject.AddComponent<GraphicRaycaster>();
@@ -227,7 +237,7 @@ namespace RealDrive.UI
 
             // TILT: recalibrate button, and the indicator bar on the moving canvas (between the still pads it would split their draw calls)
             var tg = Node("Tilt", bc); UiFactory.Stretch(tg); hud.tiltGroup = tg.gameObject;
-            hud.recalibratePad = Pad(art, tg, 0.5f, 0f, "Recalibrate", HudLayout.Recalibrate, art.pad, art.tiltIcon, HudLayout.RecalibrateIcon, true);
+            hud.recalibratePad = Pad(art, tg, 0.5f, 0f, "Recalibrate", HudLayout.Recalibrate, art.Packed(art.tiltIcon), true);
             var tdyn = Node("Tilt", mbc); UiFactory.Stretch(tdyn); hud.tiltBarGroup = tdyn.gameObject;
             var bar = Img(tdyn, "Bar", pillDark, false, true); Slot(bar.rectTransform, 0.5f, 0f, HudLayout.TiltBar); hud.tiltBar = bar.rectTransform;
             var mid = Img(bar.transform, "Middle", pillDark, false, true, new Color(1f, 1f, 1f, 0.5f)); Centre(mid.rectTransform, new Vector2(6f, HudLayout.TiltBar.height + 8f), Vector2.zero);
@@ -235,19 +245,20 @@ namespace RealDrive.UI
             tg.gameObject.SetActive(false); tdyn.gameObject.SetActive(false);
 
             // ---------------------------------------------------------------- bottom-centre
-            hud.indicatorLeftPad = Pad(art, bc, 0.5f, 0f, "IndicatorLeft", HudLayout.IndicatorLeft, art.pad, I(IconId.IndicatorLeft), HudLayout.IndicatorIcon, true);
-            hud.indicatorRightPad = Pad(art, bc, 0.5f, 0f, "IndicatorRight", HudLayout.IndicatorRight, art.pad, I(IconId.IndicatorRight), HudLayout.IndicatorIcon, true);
+            // the dome is drawn before the indicators, so the two buttons lie on top of it
+            hud.speedShade = Img(bc, "SpeedShade", art.Packed(art.speedShade)); Slot(hud.speedShade.rectTransform, 0.5f, 0f, HudLayout.SpeedShade); hud.speedShade.preserveAspect = false;
+            hud.indicatorLeftPad = Pad(art, bc, 0.5f, 0f, "IndicatorLeft", HudLayout.IndicatorLeft, art.Packed(art.symLeft), true);
+            hud.indicatorRightPad = Pad(art, bc, 0.5f, 0f, "IndicatorRight", HudLayout.IndicatorRight, art.Packed(art.symRight), true);
             hud.indicatorLeftPad.glow.color = hud.indicatorRightPad.glow.color = PadGlowOrange;
             // PROMPT_64: digital speedometer: shade, arc, digits and gear box from the atlas page of the map box, the letters on the text canvas
-            hud.speedShade = Img(mbc, "SpeedShade", art.Packed(art.speedShade)); Slot(hud.speedShade.rectTransform, 0.5f, 0f, HudLayout.SpeedShade); hud.speedShade.preserveAspect = false; hud.speedShade.transform.SetAsFirstSibling();
-            T Quads<T>(string name, Sprite sprite, Rect r) where T : HudQuads { var n = Node(name, mbc); Slot(n, 0.5f, 0f, r); var g = n.gameObject.AddComponent<T>(); g.sprite = art.Packed(sprite); g.raycastTarget = false; return g; }
+                        T Quads<T>(string name, Sprite sprite, Rect r) where T : HudQuads { var n = Node(name, mbc); Slot(n, 0.5f, 0f, r); var g = n.gameObject.AddComponent<T>(); g.sprite = art.Packed(sprite); g.raycastTarget = false; return g; }
             hud.speedArc = Quads<SpeedArc>("SpeedArc", art.speedBlock, HudLayout.SpeedArc); hud.speedDigits = Quads<SpeedDigits>("SpeedDigits", art.speedDigits, HudLayout.SpeedDigits);
             hud.gearBox = Img(mbc, "GearBox", art.Packed(art.gearBox), false, false, GameplayHud.GearGreen); Slot(hud.gearBox.rectTransform, 0.5f, 0f, HudLayout.GearBox); hud.gearBox.preserveAspect = false;
             hud.gearText = Label(t, "Gear", ybc, "D", 25, TextAlignmentOptions.Center, Color.white, false); Slot(hud.gearText.rectTransform, 0.5f, 0f, HudLayout.GearBox);
-            hud.unitText = Label(t, "Unit", ybc, "MPH", 29, TextAlignmentOptions.Center, new Color32(128, 226, 255, 255), true, false); Slot(hud.unitText.rectTransform, 0.5f, 0f, HudLayout.SpeedUnit); hud.SnapSpeed();
+            hud.unitText = Label(t, "Unit", ybc, "MPH", 29, TextAlignmentOptions.Center, Gold, true, false); Slot(hud.unitText.rectTransform, 0.5f, 0f, HudLayout.SpeedUnit); hud.SnapSpeed();
             // ---------------------------------------------------------------- bottom-right
-            hud.brakePad = Pad(art, br, 1f, 0f, "Brake", HudLayout.Brake, art.pad, I(IconId.Brake), HudLayout.BrakeIcon, false);
-            hud.acceleratorPad = Pad(art, br, 1f, 0f, "Accelerator", HudLayout.Accelerator, art.padBig, I(IconId.Accelerator), HudLayout.AcceleratorIcon, false);
+            hud.brakePad = Pedal(art, br, "Brake", HudLayout.Brake, art.pedalBrake, 0f);
+            hud.acceleratorPad = Pedal(art, br, "Accelerator", HudLayout.Accelerator, art.pedalGas, 40f);
 
             var hc = go.AddComponent<HudControls>(); hc.hud = hud;   // input: Bind() at runtime
             hud.SetMissionMode(false);

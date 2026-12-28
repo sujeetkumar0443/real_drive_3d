@@ -56,6 +56,8 @@ namespace RealDrive.Tests
         }
 
         static Rect WorldRect(RectTransform rt) { var c = new Vector3[4]; rt.GetWorldCorners(c); return Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y); }
+        /// <summary>Distance of a pause button's top from the top of the layout (the buttons grow from their centre).</summary>
+        static float Top(UIButton b) { var rt = (RectTransform)b.transform; return -rt.anchoredPosition.y - rt.sizeDelta.y * 0.5f; }
 
         // ------------------------------------------------------------------ time scale
         [Test] public void Open_FreezesTheGame_CloseRestoresIt()
@@ -161,9 +163,9 @@ namespace RealDrive.Tests
             var o = Make(new FakeLoader(), 9); PauseFlow.Open();
             Assert.AreEqual("LEVEL 9 | " + LevelInfoCatalog.Get(9).name, o.levelLine.text); Assert.AreEqual("PAUSED", o.bannerText.text);
             Assert.IsTrue(o.restartButton.gameObject.activeSelf);
-            for (int i = 0; i < 4; i++) Assert.AreEqual(342f + 105f * i, PauseOverlay.ButtonY(i, 4), "+0, +105, +210, +315 from y342 (relative to the panel +135, +240, +345, +450)");
+            var tops = new[] { 300f, 465f, 600f, 735f };
             var order = new[] { o.resumeButton, o.restartButton, o.settingsButton, o.homeButton };
-            for (int i = 0; i < 4; i++) Assert.AreEqual(-(342f + 105f * i), ((RectTransform)order[i].transform).anchoredPosition.y);
+            for (int i = 0; i < 4; i++) { Assert.AreEqual(tops[i], PauseOverlay.ButtonY(i, 4)); Assert.AreEqual(tops[i], Top(order[i]), 0.01f, order[i].name); }
         }
 
         [Test] public void FreeRoam_ShowsFreeRoam_HidesRestart_AndRecentresTheOthers()
@@ -172,9 +174,9 @@ namespace RealDrive.Tests
             Assert.AreEqual("FREE ROAM", o.levelLine.text); Assert.IsFalse(o.restartButton.gameObject.activeSelf);
             var ys = new[] { o.resumeButton, o.settingsButton, o.homeButton };
             float top = float.MaxValue, bottom = float.MinValue;
-            foreach (var b in ys) { float y = -((RectTransform)b.transform).anchoredPosition.y; top = Mathf.Min(top, y); bottom = Mathf.Max(bottom, y + 90f); }
-            float zoneCentre = (342f + 747f) / 2f; Assert.AreEqual(zoneCentre, (top + bottom) / 2f, 0.5f, "the three buttons are centred in the button zone");
-            Assert.AreEqual(105f, ((RectTransform)o.resumeButton.transform).anchoredPosition.y - ((RectTransform)o.settingsButton.transform).anchoredPosition.y, 0.01f, "pitch 105 (gap 15)");
+            foreach (var b in ys) { top = Mathf.Min(top, Top(b)); bottom = Mathf.Max(bottom, Top(b) + ((RectTransform)b.transform).sizeDelta.y); }
+            Assert.AreEqual((300f + 850f) / 2f, (top + bottom) / 2f, 0.5f, "the three buttons are centred in the button zone");
+            Assert.AreEqual(25f, Top(o.settingsButton) - Top(o.resumeButton) - 140f, 0.01f, "gap under RESUME");
             var list = new List<RectTransform>(); o.CollectButtons(list); Assert.IsFalse(list.Contains((RectTransform)o.restartButton.transform));
             // back to a level: RESTART returns
             PauseFlow.Close(); LevelSession.CurrentLevel = 4; PauseFlow.Open(); Assert.IsTrue(o.restartButton.gameObject.activeSelf); Assert.AreEqual("LEVEL 4 | " + LevelInfoCatalog.Get(4).name, o.levelLine.text);
@@ -195,12 +197,12 @@ namespace RealDrive.Tests
             Assert.IsTrue(new GameSettingsService(new SaveService(_dir), false).SoundOn);
         }
 
-        [Test] public void Toggles_UseBlueWhenOn_GreyWhenOff()
+        [Test] public void Toggles_UseGoldRingWhenOn_GreyWhenOff()
         {
-            var o = Make(new FakeLoader()); var art = PauseArt.Load(); PauseFlow.Open();
-            Assert.AreSame(art.toggleOn, o.soundButton.GetComponent<Image>().sprite);
-            o.soundButton.Click(); Assert.AreSame(art.toggleOff, o.soundButton.GetComponent<Image>().sprite); Assert.AreNotSame(art.toggleOn, art.toggleOff);
-            o.soundButton.Click(); Assert.AreSame(art.toggleOn, o.soundButton.GetComponent<Image>().sprite);
+            var o = Make(new FakeLoader()); var art = SlantArt.Need(); PauseFlow.Open();
+            Assert.AreSame(art.roundButton, o.soundButton.GetComponent<Image>().sprite);
+            o.soundButton.Click(); Assert.AreSame(art.roundButtonOff, o.soundButton.GetComponent<Image>().sprite); Assert.AreNotSame(art.roundButton, art.roundButtonOff);
+            o.soundButton.Click(); Assert.AreSame(art.roundButton, o.soundButton.GetComponent<Image>().sprite);
         }
 
         [Test] public void SettingsOff_SilencesTheAudioBuses_AndReopensShowTheSavedState()
@@ -248,12 +250,11 @@ namespace RealDrive.Tests
                     {
                         float gap = AdGap.Nearest(WorldRect(slot.Rect), buttons, o.fit.Scale);
                         Assert.GreaterOrEqual(gap, AdSlot.MinButtonGap, $"{slot.type}: gap {gap} to the nearest button at {w}x{h}, level {level}");
-                        Assert.GreaterOrEqual(AdGap.Nearest(WorldRect(slot.Rect), new[] { o.panel.rectTransform }, o.fit.Scale), 0f);
                         var screen = new Rect(-w / 2f, -h / 2f, w, h); var r = WorldRect(slot.Rect);
                         Assert.IsTrue(screen.Contains(new Vector2(r.xMin, r.yMin)) && screen.Contains(new Vector2(r.xMax, r.yMax)), slot.type + " on screen");
                     }
-                    var bannerGap = AdGap.Nearest(WorldRect(o.adSlot.Rect), new[] { o.banner.rectTransform }, o.fit.Scale);
-                    Assert.GreaterOrEqual(bannerGap, 100f, "the PAUSED banner is 100+ px from the ad");
+                    var bannerGap = AdGap.Nearest(WorldRect(o.adSlot.Rect), new[] { o.bannerText.rectTransform }, o.fit.Scale);
+                    Assert.GreaterOrEqual(bannerGap, 100f, "the PAUSED title is 100+ px from the ad");
                     PauseFlow.Close(); UnityEngine.Object.DestroyImmediate(o.transform.parent.gameObject);
                 }
         }
@@ -262,17 +263,13 @@ namespace RealDrive.Tests
         [Test] public void Layout_MatchesTheReference()
         {
             var o = Make(new FakeLoader()); PauseFlow.Open();
-            Assert.AreEqual(new Vector2(110f, 207f), PauseOverlay.PanelPosition); Assert.AreEqual(new Vector2(640f, 700f), o.panel.rectTransform.sizeDelta);
-            Assert.AreEqual(new Vector2(230f, 173f), PauseOverlay.BannerPosition); Assert.AreEqual(new Vector2(400f, 100f), o.banner.rectTransform.sizeDelta);
-            foreach (var b in new[] { o.resumeButton, o.restartButton, o.settingsButton, o.homeButton }) Assert.AreEqual(new Vector2(480f, 90f), ((RectTransform)b.transform).sizeDelta, b.name);
-            foreach (var b in new[] { o.soundButton, o.musicButton }) Assert.AreEqual(new Vector2(90f, 90f), ((RectTransform)b.transform).sizeDelta, b.name);
-            Assert.AreEqual(907f - 115f, PauseOverlay.ToggleTop, "panel bottom - 115");
-            Assert.AreEqual(40f, PauseOverlay.ToggleLeft(1) - PauseOverlay.ToggleLeft(0) - 90f, "gap 40"); Assert.AreEqual(430f, (PauseOverlay.ToggleLeft(0) + PauseOverlay.ToggleLeft(1) + 90f) / 2f, "centred pair");
+            Assert.AreEqual(new Vector2(650f, 140f), ((RectTransform)o.resumeButton.transform).sizeDelta, "RESUME");
+            foreach (var b in new[] { o.restartButton, o.settingsButton, o.homeButton }) Assert.AreEqual(new Vector2(650f, 115f), ((RectTransform)b.transform).sizeDelta, b.name);
+            foreach (var b in new[] { o.soundButton, o.musicButton }) Assert.AreEqual(new Vector2(110f, 110f), ((RectTransform)b.transform).sizeDelta, b.name);
+            Assert.AreEqual(902.5f, PauseOverlay.ToggleTop); Assert.AreEqual(200f, PauseOverlay.ToggleLeft(0)); Assert.AreEqual(337.5f, PauseOverlay.ToggleLeft(1));
             Assert.AreEqual(new Vector2(920f, 165f), PauseOverlay.AdPosition);
             var buttons = new List<RectTransform>(); o.CollectButtons(buttons);
             foreach (var b in buttons) { Assert.GreaterOrEqual(b.rect.width, 90f, b.name); Assert.GreaterOrEqual(b.rect.height, 90f, b.name); Assert.IsTrue(b.GetComponent<Image>().raycastTarget, b.name + " takes taps"); }
-            var panel = WorldRect(o.panel.rectTransform);
-            foreach (var b in buttons) { var r = WorldRect(b); Assert.IsTrue(panel.Contains(new Vector2(r.xMin, r.yMin)) && panel.Contains(new Vector2(r.xMax, r.yMax)), b.name + " inside the panel"); }
         }
 
         [Test] public void Overlay_IsOneDimImage_OneCanvas_NoLayoutGroups_NoBlur()
@@ -282,7 +279,7 @@ namespace RealDrive.Tests
             Assert.AreEqual(1, prefab.GetComponentsInChildren<Canvas>(true).Length, "single canvas"); Assert.AreEqual(PauseOverlay.SortingOrder, prefab.GetComponent<Canvas>().sortingOrder);
             Assert.AreEqual(0, prefab.GetComponentsInChildren<LayoutGroup>(true).Length); Assert.AreEqual(0, prefab.GetComponentsInChildren<ContentSizeFitter>(true).Length);
             var po = prefab.GetComponent<PauseOverlay>(); Assert.IsNotNull(po); Assert.IsFalse(po.content.activeSelf, "closed by default");
-            Assert.AreEqual(0.6f, po.dim.color.a, 1e-4f); Assert.AreEqual(Color.black, new Color(po.dim.color.r, po.dim.color.g, po.dim.color.b, 1f)); Assert.IsNull(po.dim.sprite);
+            Assert.AreEqual(0.8f, po.dim.color.a, 1e-4f); Assert.AreEqual(Color.black, new Color(po.dim.color.r, po.dim.color.g, po.dim.color.b, 1f)); Assert.IsNull(po.dim.sprite);
             foreach (var g in prefab.GetComponentsInChildren<TextMeshProUGUI>(true)) Assert.IsFalse(g.raycastTarget, g.name + " must not take taps");
             Assert.AreEqual(1, System.Text.RegularExpressions.Regex.Matches(File.ReadAllText("Assets/_Project/Scripts/UI/Kit/PauseOverlay.cs"), "class PauseOverlay : MonoBehaviour").Count);
             Assert.IsFalse(File.ReadAllText("Assets/_Project/Scripts/UI/Kit/PauseOverlay.cs").Contains("void Update"), "no per-frame work");
@@ -299,14 +296,12 @@ namespace RealDrive.Tests
             finally { t.shimmerEnabled = was; }
         }
 
-        [Test] public void ButtonVariants_Colours_AndIcons()
+        [Test] public void ButtonPlates_Colours_AndIcons()
         {
-            var o = Make(new FakeLoader()); var t = Theme(); var art = PauseArt.Load();
-            Assert.AreEqual(ButtonVariant.Green, o.resumeButton.Variant); Assert.AreEqual(ButtonVariant.Blue, o.restartButton.Variant); Assert.AreEqual(ButtonVariant.Red, o.homeButton.Variant);
-            Assert.AreSame(t.red_.normal, o.homeButton.GetComponent<Image>().sprite, "HOME reuses the kit red");
-            Assert.AreSame(art.indigo, o.settingsButton.GetComponent<Image>().sprite, "SETTINGS is the new indigo variant");
-            Assert.AreSame(IconLibrary.Get(IconId.Gear), o.settingsButton.icon.sprite, "gear from IconLibrary");
-            Assert.IsNotNull(o.resumeButton.icon.sprite); Assert.IsNotNull(o.restartButton.icon.sprite); Assert.IsNotNull(o.homeButton.icon.sprite);
+            var o = Make(new FakeLoader()); var art = SlantArt.Need();
+            Assert.AreSame(art.gold, o.resumeButton.GetComponent<Image>().sprite, "RESUME is the gold one");
+            foreach (var b in new[] { o.restartButton, o.settingsButton, o.homeButton }) Assert.AreSame(art.pauseRow, b.GetComponent<Image>().sprite, b.name);
+            Assert.AreSame(art.iconPlay, o.resumeButton.icon.sprite); Assert.AreSame(art.iconRetry, o.restartButton.icon.sprite); Assert.AreSame(art.iconGear, o.settingsButton.icon.sprite); Assert.AreSame(art.iconHome, o.homeButton.icon.sprite);
             Assert.AreEqual("RESUME", o.resumeButton.label.text); Assert.AreEqual("RESTART", o.restartButton.label.text); Assert.AreEqual("SETTINGS", o.settingsButton.label.text); Assert.AreEqual("HOME", o.homeButton.label.text);
         }
 

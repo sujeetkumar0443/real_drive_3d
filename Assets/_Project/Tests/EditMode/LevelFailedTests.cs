@@ -124,25 +124,25 @@ namespace RealDrive.Tests
         {
             Assert.AreEqual(0f, LevelFailedScreen.DropProgress(0, 0f)); Assert.AreEqual(1f, LevelFailedScreen.DropProgress(0, 0.3f)); Assert.AreEqual(0f, LevelFailedScreen.DropProgress(2, 0.05f));
             Assert.AreEqual(0.3f, LevelFailedScreen.DropSeconds); Assert.AreEqual(0.6f, LevelFailedScreen.CountSeconds);
-            Assert.AreEqual(0, LevelFailedScreen.CountValue(80, 0.2f), "coins wait for the stars"); Assert.AreEqual(80, LevelFailedScreen.CountValue(80, 0.9f)); Assert.Less(LevelFailedScreen.CountValue(80, 0.6f), 80);
+            Assert.AreEqual(0, LevelFailedScreen.CountValue(80, 0.2f), "coins wait for the stars"); Assert.AreEqual(80, LevelFailedScreen.CountValue(80, 1.95f)); Assert.Less(LevelFailedScreen.CountValue(80, 1.6f), 80);
             var s = Make();
             Assert.IsTrue(s.Animating); Assert.AreEqual(0, s.CoinsShown, "starts at +0");
             foreach (var st in s.stars) Assert.AreEqual(0f, st.color.a, 0.001f);
             s.Advance(0.1f); Assert.Greater(s.stars[0].color.a, 0f); Assert.Less(s.stars[0].color.a, 1f);
-            Assert.IsTrue(s.Advance(0.3f)); Assert.IsFalse(s.Advance(1f)); Assert.IsFalse(s.Animating);
+            Assert.IsTrue(s.Advance(0.3f)); Assert.IsFalse(s.Advance(2f)); Assert.IsFalse(s.Animating);
             foreach (var st in s.stars) Assert.AreEqual(1f, st.color.a, 0.001f);
             Assert.AreEqual("+80", s.coinsValue.text);
         }
 
         [Test] public void StarsAreThreeBigEmptyStars_NoGlow_NoSparkle_SameSizesAsComplete()
         {
-            var s = Make(); s.FinishAnimations(); var art = LevelCompleteArt.Load();
+            var s = Make(); s.FinishAnimations(); var art = SlantArt.Need();
             for (int i = 0; i < 3; i++)
             {
-                Assert.AreEqual(art.starOff, s.stars[i].sprite); Assert.AreEqual(LevelCompleteScreen.StarSizeOf(i), s.stars[i].rectTransform.sizeDelta); Assert.AreEqual(LevelCompleteScreen.StarSizeOf(i), LevelFailedScreen.StarSizeOf(i));
-                Assert.AreEqual(LevelCompleteScreen.StarAngle(i), s.stars[i].rectTransform.localEulerAngles.z > 180f ? s.stars[i].rectTransform.localEulerAngles.z - 360f : s.stars[i].rectTransform.localEulerAngles.z, 0.01f);
+                Assert.AreEqual(art.resultStarOff, s.stars[i].sprite); Assert.AreEqual(LevelCompleteScreen.StarSizeOf(i), s.stars[i].rectTransform.sizeDelta); Assert.AreEqual(LevelCompleteScreen.StarSizeOf(i), LevelFailedScreen.StarSizeOf(i));
+                Assert.AreEqual(LevelCompleteScreen.StarCentre(i), LevelFailedScreen.StarCentre(i));
             }
-            Assert.AreEqual(170f, LevelFailedScreen.SideStarSize.x); Assert.AreEqual(210f, LevelFailedScreen.CentreStarSize.x);
+            Assert.AreEqual(138f, LevelFailedScreen.SideStarSize.x); Assert.AreEqual(181f, LevelFailedScreen.CentreStarSize.x);
             Assert.AreEqual(0, s.GetComponentsInChildren<Image>(true).Count(i => i.name.StartsWith("Glow") || i.name.StartsWith("Sparkle")));
         }
 
@@ -222,14 +222,11 @@ namespace RealDrive.Tests
         [Test] public void Layout_FollowsTheReferenceGeometry()
         {
             var s = Make();
-            Assert.AreEqual(new Vector2(40f, 80f), LevelFailedScreen.PanelPosition); Assert.AreEqual(new Vector2(800f, 800f), s.panel.rectTransform.sizeDelta);
-            Assert.AreEqual(new Vector2(160f, 46f), LevelFailedScreen.BannerPosition); Assert.AreEqual(new Vector2(560f, 100f), s.banner.rectTransform.sizeDelta);
-            Assert.AreEqual(new Vector2(600f, 80f), s.continueButton.GetComponent<RectTransform>().sizeDelta);
-            Assert.AreEqual(LevelFailedScreen.PanelPosition.y + LevelFailedScreen.PanelSize.y - 100f, LevelFailedScreen.ContinuePosition.y, "PanelBottom - 100");
-            Assert.AreEqual(new Vector2(150f, 100f), s.homeButton.GetComponent<RectTransform>().sizeDelta); Assert.AreEqual(new Vector2(560f, 100f), s.retryButton.GetComponent<RectTransform>().sizeDelta);
-            Assert.GreaterOrEqual(LevelFailedScreen.ButtonsTop, LevelFailedScreen.PanelPosition.y + LevelFailedScreen.PanelSize.y, "HOME / RETRY are below the panel");
-            for (int i = 0; i < 4; i++) { Assert.AreEqual(54f, LevelFailedScreen.RowSize.y); if (i > 0) Assert.Greater(LevelFailedScreen.RowY(i) - LevelFailedScreen.RowY(i - 1), LevelFailedScreen.RowSize.y); }
-            Assert.Less(LevelFailedScreen.RowY(3) + 54f, LevelFailedScreen.ContinuePosition.y, "rows end above the gold button");
+            Assert.AreEqual(new Vector2(650f, 107.5f), s.continueButton.GetComponent<RectTransform>().sizeDelta);
+            Assert.AreEqual(new Vector2(150f, 105f), s.homeButton.GetComponent<RectTransform>().sizeDelta); Assert.AreEqual(new Vector2(480f, 105f), s.retryButton.GetComponent<RectTransform>().sizeDelta);
+            Assert.GreaterOrEqual(LevelFailedScreen.ButtonsTop, LevelFailedScreen.ContinuePosition.y + LevelFailedScreen.ContinueSize.y, "HOME / RETRY are below the gold button");
+            for (int i = 0; i < 4; i++) { Assert.AreEqual(75f, LevelFailedScreen.RowSize.y); if (i > 0) Assert.Greater(LevelFailedScreen.RowY(i) - LevelFailedScreen.RowY(i - 1), LevelFailedScreen.RowSize.y); }
+            Assert.Less(LevelFailedScreen.RowY(3) + 75f, LevelFailedScreen.ContinuePosition.y, "rows end above the gold button");
             Assert.AreEqual(new Vector2(970f, 125f), LevelFailedScreen.AdPosition);
         }
 
@@ -265,21 +262,23 @@ namespace RealDrive.Tests
         {
             var s = Make();
             Assert.AreEqual(0, s.GetComponentsInChildren<Canvas>(true).Length); Assert.AreEqual(0, s.GetComponentsInChildren<UnityEngine.UI.LayoutGroup>(true).Length);
-            Assert.IsNotNull(s.Background); Assert.AreEqual(BackgroundId.LevelFailed, s.Background.id); Assert.AreEqual(UIBackground.DefaultOverlayAlpha, s.Background.overlayAlpha, 0.001f);
+            Assert.IsNotNull(s.Background); Assert.AreEqual(BackgroundId.LevelFailed, s.Background.id); Assert.AreEqual(0f, s.Background.overlayAlpha, 0.001f, "the shade on the left replaces it");
             foreach (var t in s.GetComponentsInChildren<TextMeshProUGUI>(true)) Assert.IsFalse(t.raycastTarget, t.name);
             foreach (var st in s.stars) Assert.IsFalse(st.raycastTarget);
         }
 
-        [Test] public void RedBanner_IsPainted_AndTheScreenReusesTheCompleteArt()
+        [Test] public void ResultScenes_HoldNoOldTextMaterialOverrides()
         {
-            var art = LevelCompleteArt.Load(); Assert.IsNotNull(art); Assert.IsNotNull(art.bannerRed); Assert.AreEqual(art.banner.rect.size, art.bannerRed.rect.size);
-            var s = Make(); Assert.AreEqual(art.bannerRed, s.banner.sprite);
-            var tex = UiKitPaint_Red(); Assert.Greater(tex.r, tex.g * 2f, "banner is red");
+            // a scene's override of an old text material lands on whatever text now has that id (it gave the red title a shader without the metal picture)
+            foreach (var scene in new[] { "LevelComplete", "LevelFailed", "Loading", "Country", "Profile", "Gender", "Garage" }) StringAssert.DoesNotContain("propertyPath: m_sharedMaterial", File.ReadAllText("Assets/_Project/Scenes/" + scene + ".unity"), scene);
         }
-        static Color UiKitPaint_Red()
+        [Test] public void TheTitleIsRedMetal_AndGoldOnLevelComplete()
         {
-            var sp = LevelCompleteArt.Load().bannerRed; var tex = sp.texture; var path = AssetDatabase.GetAssetPath(tex);
-            var t2 = new Texture2D(2, 2); t2.LoadImage(File.ReadAllBytes(path)); var c = t2.GetPixel(t2.width / 2, t2.height * 3 / 10); UnityEngine.Object.DestroyImmediate(t2); return c;
+            var art = SlantArt.Need(); var s = Make();
+            Assert.AreNotSame(art.metalRed, art.metalGold); Assert.AreNotSame(art.metalRed.GetTexture("_FaceTex"), art.metal.GetTexture("_FaceTex"));
+            Assert.AreSame(art.metalRed, s.bannerText.fontSharedMaterial);
+            var picture = new Texture2D(2, 2); picture.LoadImage(File.ReadAllBytes(AssetDatabase.GetAssetPath(art.metalRed.GetTexture("_FaceTex")))); var c = picture.GetPixel(4, picture.height * 3 / 10); UnityEngine.Object.DestroyImmediate(picture);
+            Assert.Greater(c.r, c.g * 1.5f, "red");
         }
 
         // ------------------------------------------------------------------ project wiring

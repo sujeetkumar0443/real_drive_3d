@@ -56,6 +56,8 @@ namespace RealDrive.Gameplay
         State _state = State.Idle;
         float _countdown, _roadCheckAt;
         bool _started, _offRoad;
+        const float StuckSeconds = 3f, FlippedSeconds = 2f;
+        float _stuckFor, _flippedFor;
         string _toast = ""; float _toastUntil; GUIStyle _style;
 
         public LevelDefinition CurrentLevel => _level;
@@ -168,7 +170,7 @@ namespace RealDrive.Gameplay
             _job = new TaxiJob(def, _settings);
             if (resume != null) _job.Restore(resume, bonus);
             _job.Mood.Dropped += OnMoodDropped;
-            _offRoad = false; _roadCheckAt = 0f;
+            _offRoad = false; _roadCheckAt = 0f; _stuckFor = _flippedFor = 0f;
             _hud.Show(def.title); _hud.SetZone(false, 0f, false, false);
             _banner = TaxiJob.Banner(_job.Phase, "", _job.Trip.destinationName); RefreshHud();
             if (marker != null) marker.HideAll();
@@ -206,6 +208,7 @@ namespace RealDrive.Gameplay
             var ctx = new JobContext { position = _car.transform.position, speedKmh = _car.Telemetry.SpeedKmh };
             var before = _job.Phase;
             _job.Tick(Time.deltaTime, ctx, _offRoad, time);
+            if (!_job.Ended) RecoverStuckCar(Time.deltaTime);
 
             if (_job.PhaseChanged)
             {
@@ -246,6 +249,58 @@ namespace RealDrive.Gameplay
                 }
                 Finish();
             }
+        }
+
+        /// <summary>PROMPT_82: a pedal held for 3 s with the car not moving, or the car on its side for 2 s: back on the road (no mood cost).</summary>
+        void RecoverStuckCar(float dt)
+        {
+            var t = _car.Telemetry;
+            bool pushing = t.Throttle > 0.5f && t.Brake < 0.1f && t.Handbrake < 0.5f && t.SpeedKmh < 2f;
+            _stuckFor = pushing ? _stuckFor + dt : 0f;
+            _flippedFor = _car.transform.up.y < 0.4f ? _flippedFor + dt : 0f;
+            if (_stuckFor < StuckSeconds && _flippedFor < FlippedSeconds) return;
+            _stuckFor = _flippedFor = 0f;
+            PutBackOnRoad();
+        }
+
+        /// <summary>Nearest road lane, 4 m back from the closest point (away from what blocked the car), facing the driving direction.</summary>
+        void PutBackOnRoad()
+        {
+            var p = _car.transform.position;
+            Lane lane = null;
+            if (_graph != null && LevelRoadCheck.Locate(_graph, p, 100f, out int laneId, out _))
+                foreach (var l in _graph.lanes) if (l.id == laneId) { lane = l; break; }
+            if (lane == null) { _car.ResetUpright(); return; }
+
+            var q = new Vector2(p.x, p.z);
+            float best = float.MaxValue, along = 0f, run = 0f;
+            for (int i = 0; i + 1 < lane.points.Length; i++)
+            {
+                Vector2 a = lane.points[i], ab = lane.points[i + 1] - a;
+                float len = ab.magnitude, f = len < 0.001f ? 0f : Mathf.Clamp01(Vector2.Dot(q - a, ab) / (len * len));
+                float d = Vector2.Distance(q, a + ab * f);
+                if (d < best) { best = d; along = run + f * len; }
+                run += len;
+            }
+            along = Mathf.Max(0f, along - 4f);
+
+            run = 0f;
+            for (int i = 0; i + 1 < lane.points.Length; i++)
+            {
+                Vector2 a = lane.points[i], ab = lane.points[i + 1] - a;
+                float len = ab.magnitude;
+                if (len < 0.001f) continue;
+                if (run + len >= along || i + 2 == lane.points.Length)
+                {
+                    float f = Mathf.Clamp01((along - run) / len);
+                    Vector2 at = a + ab * f;
+                    float y = lane.HasHeights ? Mathf.Lerp(lane.heights[i], lane.heights[i + 1], f) : 0f;
+                    _car.TeleportTo(new Vector3(at.x, y + 0.3f, at.y), Quaternion.Euler(0f, Mathf.Atan2(ab.x, ab.y) * Mathf.Rad2Deg, 0f));
+                    return;
+                }
+                run += len;
+            }
+            _car.ResetUpright();
         }
 
         void NavFrame(Vector3 pos, Vector3 fwd, float yaw)

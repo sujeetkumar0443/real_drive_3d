@@ -11,7 +11,7 @@ namespace RealDrive.UI
     /// <summary>
     /// PROMPT_60: FREE COINS, the approved picture Documentation/Art59/getcoins_demo.png. Opened over the Main Menu by GET COINS and "+" (a screen of the menu's <see cref="UIScreenManager"/>, so the menu itself is not drawn).
     /// WATCH AD: the ad comes from <see cref="RewardedAds.Real"/>, the coins from <see cref="CoinAdRewards"/>; without a real ad it only says so. CLAIM: today's reward of the existing <see cref="DailyRewardService"/> with the existing
-    /// "YOUR REWARD" window. PLAY: Level Selection. No light sweep, one shared text material, no layout groups; per-frame code: four checks a second for the countdown.
+    /// "YOUR REWARD" window. PLAY: Level Selection. The slanted night-taxi style (PROMPT_74, Documentation/NewUI/ref_05); no layout groups; per-frame code: four checks a second for the countdown.
     /// </summary>
     public sealed class GetCoinsScreen : UIScreen
     {
@@ -25,6 +25,7 @@ namespace RealDrive.UI
         public ToastView toast;
         public RewardPopup popup;
         public DesignFit fit;
+        public SlantFx fx;
 
         ProfileService _profiles; ISaveService _save; ISceneLoader _loader; Action _close;
         ProgressStore _progress; DailyRewardService _daily; CoinAdRewards _ads;
@@ -34,70 +35,57 @@ namespace RealDrive.UI
         public bool AdPending => _adPending;
 
         // ------------------------------------------------------------------ build
-        static readonly Vector2 TL = new Vector2(0f, 1f), TC = new Vector2(0.5f, 1f), TR = Vector2.one, MID = new Vector2(0.5f, 0.5f), BC = new Vector2(0.5f, 0f), ML = new Vector2(0f, 0.5f);
-        static readonly Color Gold = new Color(1f, 0.82f, 0.2f), Strip = new Color(0.03f, 0.07f, 0.16f, 0.82f);
+        static readonly Vector2 TL = new Vector2(0f, 1f);
+        static readonly Color Pale = new Color(0.87f, 0.9f, 0.94f), Muted = new Color(0.6f, 0.64f, 0.72f);
 
-        static Image Pic(string name, Transform parent, Sprite sprite, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size, bool sliced = false)
+        /// <summary>One tall card of layout_05: header, gold line, amount, two lines and a button. The pictures are added by the caller.</summary>
+        static RectTransform Card(UITheme t, SlantArt art, Transform parent, string name, float x, float delay, int order, string header, string amount, string line1, string line2, string buttonName, string button, out TextMeshProUGUI amountText, out TextMeshProUGUI text1, out TextMeshProUGUI text2, out UIButton b, SlantFx fx)
         {
-            var im = UiFactory.CreateImage(name, parent, Color.white); im.sprite = sprite; im.raycastTarget = false; if (sliced) im.type = Image.Type.Sliced; else im.preserveAspect = true;
-            UiFactory.Place(im.rectTransform, anchor, pivot, pos, size); return im;
-        }
-
-        /// <summary>Text without an outline: all texts of the screen then share the font's own material (one SetPass). Shrinks to 60% instead of leaving its box.</summary>
-        static TextMeshProUGUI Txt(UITheme t, Transform parent, string name, string text, int size, Color color, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 box, bool italic = true)
-        {
-            var tx = KitFactory.Text(t, name, parent, text, size, TextAlignmentOptions.Center, false, color); tx.enableAutoSizing = true; tx.fontSizeMax = size; tx.fontSizeMin = size * 0.6f;
-            tx.fontStyle = italic ? FontStyles.Bold | FontStyles.Italic : FontStyles.Bold; UiFactory.Place(tx.rectTransform, anchor, pivot, pos, box); return tx;
-        }
-
-        /// <summary>One tall card: frame, header strip, picture, amount, two lines and a button.</summary>
-        static RectTransform Card(UITheme t, Transform parent, string name, float x, Sprite frame, string header, Sprite icon, float iconSize, string amount, string line1, string line2, string buttonName, string button, out TextMeshProUGUI amountText, out TextMeshProUGUI text1, out TextMeshProUGUI text2, out UIButton b)
-        {
-            var root = UiFactory.CreateRect(name, parent); UiFactory.Place(root, TL, TL, new Vector2(x, -236f), new Vector2(540f, 640f));
-            Pic("Frame", root, frame, MID, MID, Vector2.zero, new Vector2(540f, 640f), true).pixelsPerUnitMultiplier = 0.8f;
-            var strip = Pic("Header", root, t.roundedRect, TC, TC, new Vector2(0f, -22f), new Vector2(490f, 76f), true); strip.color = Strip;
-            Txt(t, strip.transform, "HeaderText", header, 42, Color.white, MID, MID, new Vector2(0f, 1f), new Vector2(420f, 64f));
-            Pic("Icon", root, icon, TC, TC, new Vector2(0f, -116f), new Vector2(iconSize, 210f));
-            amountText = Txt(t, root, "Amount", amount, 80, Color.white, TC, TC, new Vector2(0f, -330f), new Vector2(430f, 92f));
-            text1 = Txt(t, root, "Line1", line1, 30, Color.white, TC, TC, new Vector2(0f, -424f), new Vector2(480f, 42f), false);
-            text2 = Txt(t, root, "Line2", line2, 26, new Color(0.88f, 0.95f, 1f), TC, TC, new Vector2(0f, -466f), new Vector2(450f, 38f), false);
-            b = KitFactory.Button(t, buttonName, root, button, ButtonVariant.Green, new Vector2(400f, 96f), UiIcon.None, null, false); UiFactory.Place((RectTransform)b.transform, BC, BC, new Vector2(0f, 28f), new Vector2(400f, 96f));
+            var root = UiFactory.CreateRect(name, parent); SlantKit.Put(root, x, 148f, 420f, 590f); fx.Slide(root, delay, 0f, -625f);
+            var frame = SlantKit.Pic("Frame", root, art.cardBox); frame.type = Image.Type.Sliced; frame.pixelsPerUnitMultiplier = 1f / SlantKit.U; UiFactory.Stretch(frame.rectTransform);
+            SlantPage.Line(art, "HeaderText", root, header, 16f, 22f, 388f, 42f, 36f, SlantKit.Gold, 2f);
+            SlantKit.Put(SlantKit.Pic("Rule", root, art.goldFade).rectTransform, 60f, 76f, 300f, 3f);
+            amountText = SlantPage.Line(art, "Amount", root, amount, 14f, 318f, 392f, 90f, 82f, Color.white, 1f);
+            text1 = SlantPage.Line(art, "Line1", root, line1, 14f, 414f, 392f, 36f, 28f, Pale, 1f);
+            text2 = SlantPage.Line(art, "Line2", root, line2, 14f, 452f, 392f, 30f, 22f, Muted, 2f);
+            b = SlantKit.GoldButton(art, buttonName, root, button, TL, 60f, 494f, 300f, 74f, 44f, 24f); SlantKit.Sweep(t, b.transform, 24f, 1.9f + order * 0.14f, 0.7f, 90f, 0.35f);
+            SlantKit.Sweep(t, root, 0f, 1.6f + order * 0.14f, 0.7f, 90f, 0.07f);
             return root;
         }
 
+        static void Art(Transform card, string name, Sprite sprite, float x, float y, float w, float h, float phase) => SlantPage.Bob(SlantPage.Picture(name, card, sprite, x, y, w, h), phase);
+
         public static GetCoinsScreen Build(UITheme t, Transform parent)
         {
-            var art = MenuArt.Load(); var reward = RewardArt.Load(); var panelArt = CountryArt.Load();
-            if (art == null || reward == null || panelArt == null) throw new InvalidOperationException("MenuArt / RewardArt / CountryArt missing: build the menu art and the Daily Reward screen first.");
+            var art = SlantArt.Need();
             var root = UiFactory.CreateRect("GetCoinsScreen", parent); UiFactory.Stretch(root); root.gameObject.AddComponent<CanvasGroup>();
-            var s = root.gameObject.AddComponent<GetCoinsScreen>();
-            s.BindBackground(UIBackground.Build(root, BackgroundId.SharedRoad, t.backgroundGradient));
-            var dim = UiFactory.CreateImage("Dim", root, new Color(0f, 0.02f, 0.08f, 0.35f)); UiFactory.Stretch(dim.rectTransform); dim.raycastTarget = true;   // no touch goes through to the menu during the fade
-
-            // ---- top bar, the same as the Main Menu: the band is full width, its contents stay inside the safe area
-            var band = Pic("TopBar", root, art.topBar, TC, TC, Vector2.zero, new Vector2(0f, 168f), true); band.rectTransform.anchorMin = TL; band.rectTransform.anchorMax = TR; band.rectTransform.sizeDelta = new Vector2(0f, 168f);
+            var s = root.gameObject.AddComponent<GetCoinsScreen>(); s.fx = root.gameObject.AddComponent<SlantFx>();
+            s.BindBackground(SlantKit.Background(t, root, BackgroundId.SharedRoad, null, false));
+            var shade = SlantKit.Shade(root, art.pageShade); shade.raycastTarget = true;   // no touch goes through to the menu during the fade
+            SlantKit.Particles(art, root, 0.8f);
             var safe = UiFactory.CreateRect("SafeArea", root); UiFactory.Stretch(safe); safe.gameObject.AddComponent<SafeAreaFitter>();
-            var back = Pic("Back", safe, art.backButton, TL, TL, new Vector2(6f, -4f), new Vector2(160f, 132f)); s.backButton = back.gameObject.AddComponent<UIButton>(); s.backButton.SetupSprites(art.backButton);
-            Pic("Arrow", back.transform, t.Icon(UiIcon.Back), MID, MID, new Vector2(-8f, 2f), new Vector2(72f, 72f));
-            Pic("TitleGlow", safe, t.glow, TC, TC, new Vector2(0f, 10f), new Vector2(820f, 190f)).color = new Color(0.4f, 0.8f, 1f, 0.45f);
-            s.titleText = Txt(t, safe, "Title", "FREE COINS", 84, Color.white, TC, TC, new Vector2(0f, -22f), new Vector2(760f, 100f));
-            s.titleText.enableVertexGradient = true; s.titleText.colorGradient = new VertexGradient(new Color(0.95f, 1f, 1f), new Color(0.95f, 1f, 1f), new Color(0.35f, 0.7f, 1f), new Color(0.35f, 0.7f, 1f));
-            var pill = Pic("CoinsPill", safe, art.coinsPill, TR, TR, new Vector2(-40f, -30f), new Vector2(320f, 65f), true);
-            Pic("Coin", pill.transform, IconLibrary.Get(IconId.Coin), ML, ML, new Vector2(10f, 0f), new Vector2(58f, 58f));
-            s.coinsText = Txt(t, pill.transform, "Amount", "0", 44, Gold, MID, MID, new Vector2(24f, 1f), new Vector2(210f, 54f));
-
-            // ---- cards: one 1920x1080 block that shrinks on other screen shapes
             var layout = UiFactory.CreateRect("Layout", safe); UiFactory.Stretch(layout); s.fit = layout.gameObject.AddComponent<DesignFit>();
-            var content = UiFactory.CreateRect("Content", layout); UiFactory.Place(content, TC, TC, Vector2.zero, new Vector2(1920f, 1080f)); s.fit.targets = new[] { content };
-            Card(t, content, "WatchAd", 110f, reward.dayBlue, "WATCH AD", IconLibrary.Get(IconId.VideoCoins), 230f, "+" + CoinAdRewards.CoinsPerAd, "WATCH A SHORT VIDEO", LeftText(CoinAdRewards.AdsPerDay), "Watch", "WATCH", out s.adAmount, out _, out s.adLeft, out s.watchButton);
-            Card(t, content, "DailyReward", 690f, reward.dayGold, "DAILY REWARD", IconLibrary.Get(IconId.CoinBag), 230f, "+100", "DAY 1 OF 7", "COME BACK EVERY DAY", "Claim", "CLAIM", out s.dailyAmount, out s.dailyDay, out s.dailyNote, out s.claimButton);
-            Card(t, content, "TaxiLevel", 1270f, reward.dayGreen, "PLAY A TAXI LEVEL", IconLibrary.Get(IconId.CarGarage), 300f, "UP TO +930", "MORE STARS, MORE COINS", "HAPPY PASSENGERS PAY A BONUS", "Play", "PLAY", out s.levelAmount, out _, out _, out s.playButton);
+            var content = SlantPage.Block("Content", layout);
 
-            var note = Pic("Note", content, t.roundedRect, BC, BC, new Vector2(0f, 62f), new Vector2(1000f, 72f), true); note.color = new Color(0.03f, 0.07f, 0.16f, 0.85f); s.note = note.gameObject;
-            Txt(t, note.transform, "Text", "USE COINS IN THE GARAGE TO BUY NEW CARS", 32, new Color(0.75f, 0.92f, 1f), MID, MID, Vector2.zero, new Vector2(960f, 56f));
+            // ---- top: back and balance in the corners, title on the page
+            s.backButton = SlantKit.BackChip(t, art, layout, 44f, 30f, 96f, 66f);
+            var chip = SlantKit.ValueChip(t, art, layout, "CoinsChip", 44f, 30f, 250f, 66f, art.coin, 44f, 3f, out s.coinsText);
+            s.titleText = SlantPage.Title(art, s.fx, content, "FREE COINS", 28f);
+            s.fit.targets = new[] { content, (RectTransform)s.backButton.transform, chip.rectTransform };
 
-            s.toast = ToastView.Build(t, content); ((RectTransform)s.toast.transform).anchoredPosition = new Vector2(0f, 50f);   // over the note, under the cards
-            s.popup = RewardPopup.Build(t, panelArt, root);
+            var ad = Card(t, art, content, "WatchAd", 100f, 0.35f, 0, "WATCH AD", "+" + CoinAdRewards.CoinsPerAd, "WATCH A SHORT VIDEO", LeftText(CoinAdRewards.AdsPerDay), "Watch", "WATCH", out s.adAmount, out _, out s.adLeft, out s.watchButton, s.fx);
+            Art(ad, "Camera", art.camera, 65f, 103f, 250f, 190f, 0f); Art(ad, "Coin", art.coin, 273f, 217f, 86f, 86f, 1f);
+            var daily = Card(t, art, content, "DailyReward", 558f, 0.49f, 1, "DAILY REWARD", "+100", "DAY 1 OF 7", "COME BACK EVERY DAY", "Claim", "CLAIM", out s.dailyAmount, out s.dailyDay, out s.dailyNote, out s.claimButton, s.fx);
+            Art(daily, "Pouch", art.pouch, 85f, 98f, 250f, 200f, 2f);
+            var level = Card(t, art, content, "TaxiLevel", 1016f, 0.63f, 2, "PLAY A TAXI LEVEL", "UP TO +930", "MORE STARS, MORE COINS", "HAPPY PASSENGERS PAY A BONUS", "Play", "PLAY", out s.levelAmount, out _, out _, out s.playButton, s.fx);
+            Art(level, "Car", art.cityTaxi, 45f, 95f, 330f, 206f, 3f);
+
+            var note = SlantKit.Glass(art, "Note", content, SlantKit.Slant, true); SlantKit.Put(note.rectTransform, 418f, 772f, 700f, 58f); SlantPage.GoldLine(note.transform); s.note = note.gameObject; s.fx.Slide(note.rectTransform, 0.9f, 0f, -150f);
+            SlantPage.Line(art, "Text", note.transform, "USE COINS IN THE GARAGE TO BUY NEW CARS", 20f, 0f, 660f, 58f, 25f, Color.white, 3f);
+
+            s.toast = SlantPage.Toast(art, content, 768f, 801f);   // in the place of the note, under the cards
+            s.popup = RewardPopup.Build(t, root);
+            SlantKit.Finish(s.fx, 0.4f);
             return s;
         }
 
@@ -125,7 +113,7 @@ namespace RealDrive.UI
                 _progress = new ProgressStore(_save, _profiles.CurrentProgressKey);
                 _daily = new DailyRewardService(_save, _profiles.CurrentId, null, _progress.AddCoins); _ads = new CoinAdRewards(_save, _profiles.CurrentId, null, _progress.AddCoins);
             }
-            int best = BestLevelCoins(); if (best > 0) Set(levelAmount, "UP TO +" + best);
+            int best = BestLevelCoins(); if (best > 0) Set(levelAmount, "UP TO +" + best.ToString("N0"));
             Refresh();
         }
 
@@ -150,13 +138,13 @@ namespace RealDrive.UI
             Button(watchButton, left > 0 && !_adPending && !waiting);
             bool show = WatchVisible(real); if (watchButton.gameObject.activeSelf != show) watchButton.gameObject.SetActive(show);
             var st = _daily != null ? _daily.Peek() : new DailyStatus(1, DailyRewardService.RewardFor(1), false, false);
-            Set(dailyAmount, "+" + st.reward); Set(dailyDay, $"DAY {st.day} OF {DailyRewardService.Days}"); Set(dailyNote, st.claimable || _daily == null ? "COME BACK EVERY DAY" : DailyRewardService.CountdownText(_daily.TimeToNext));
+            Set(dailyAmount, "+" + st.reward.ToString("N0")); Set(dailyDay, $"DAY {st.day} OF {DailyRewardService.Days}"); Set(dailyNote, st.claimable || _daily == null ? "COME BACK EVERY DAY" : DailyRewardService.CountdownText(_daily.TimeToNext));
             Set(claimButton.label, st.claimable ? "CLAIM" : "CLAIMED"); Button(claimButton, st.claimable);
         }
 
         static void Button(UIButton b, bool on) { if (b.Interactable != on) b.Interactable = on; }
 
-        void ShowMessage(string text) { if (!toast.text.enableAutoSizing) { toast.text.fontSizeMax = toast.text.fontSize; toast.text.fontSizeMin = 18f; toast.text.margin = new Vector4(40f, 0f, 40f, 0f); toast.text.enableAutoSizing = true; } toast.Show(text); note.SetActive(false); }
+        void ShowMessage(string text) { toast.Show(text); note.SetActive(false); }
 
         void Update()
         {
@@ -168,6 +156,7 @@ namespace RealDrive.UI
 
         void OnApplicationPause(bool paused) { if (!paused && _wired && !PopupOpen && !_adPending) Reload(); }
         public override void OnShown() { if (_wired) Refresh(); }
+        void OnEnable() { if (Application.isPlaying && fx != null) fx.Show(0f); }   // the slide-in replays with each opening, during the fade and not after it
         public override void OnHidden() { toast.Hide(); if (popup.IsOpen) popup.gameObject.SetActive(false); }
 
         // ------------------------------------------------------------------ actions

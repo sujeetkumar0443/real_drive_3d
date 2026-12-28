@@ -81,7 +81,7 @@ namespace RealDrive.Tests
         {
             var s = Make(new FakeLoader(), 3);
             var all = s.GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text).ToList();
-            foreach (var want in new[] { "SELECT MODE", "TAXI MISSIONS", "FREE ROAM", "CHALLENGES", "PICK UP PASSENGERS, DRIVE THEM TO THEIR STOP, EARN COINS AND STARS.", "EXPLORE THE OPEN CITY AT YOUR OWN PACE. NO TIMER, NO RULES.", "SPECIAL DRIVING TESTS WITH BIG REWARDS.", "LEVEL 10", "12,450" })
+            foreach (var want in new[] { "SELECT MODE", "TAXI MISSIONS", "FREE ROAM", "CHALLENGES", "PICK UP PASSENGERS. EARN COINS AND STARS.", "NO TIMER. NO RULES.", "BIG REWARDS", "LEVEL 10", "12,450" })
                 Assert.Contains(want, all, want);
             Assert.AreEqual(2, all.Count(t => t == "PLAY"));
         }
@@ -170,19 +170,13 @@ namespace RealDrive.Tests
 
         [Test] public void Geometry_ThreeCardsCentred_OnTheReferenceLayout()
         {
-            var s = Make(new FakeLoader(), 3);
+            var s = Make(new FakeLoader(), 3);   // PROMPT_73: layout_02 x 1.25; the cards are less tall, for the 90 units to the banner
             Assert.AreEqual(1f, s.fit.Scale, 0.001f);
-            float left = float.MaxValue, right = float.MinValue;
-            foreach (var c in s.cards)
-            {
-                var r = (RectTransform)c.transform; Assert.AreEqual(new Vector2(520, 640), r.sizeDelta); var wr = WorldRect(r);
-                left = Mathf.Min(left, wr.xMin); right = Mathf.Max(right, wr.xMax);
-            }
-            var content = WorldRect(s.content);
-            Assert.AreEqual(content.xMin + 120f, left, 0.5f); Assert.AreEqual(content.xMax - 120f, right, 0.5f);
-            Assert.AreEqual(60f, WorldRect((RectTransform)s.cards[1].transform).xMin - WorldRect((RectTransform)s.cards[0].transform).xMax, 0.5f);
-            Assert.AreEqual(190f, content.yMax - WorldRect((RectTransform)s.cards[0].transform).yMax, 0.5f);
-            Assert.AreEqual(new Vector2(340, 86), s.cards[0].pill.rectTransform.sizeDelta);
+            var content = WorldRect(s.content); Rect R(GameMode m) => WorldRect((RectTransform)s.Card(m).transform); Rect taxi = R(GameMode.TaxiMissions), free = R(GameMode.FreeRoam), tests = R(GameMode.Challenges);
+            Assert.AreEqual(content.xMin + 65f, taxi.xMin, 0.5f); Assert.AreEqual(content.xMax - 65f, free.xMax, 0.5f); Assert.AreEqual(free.xMin, tests.xMin, 0.5f); Assert.AreEqual(free.size, tests.size);
+            Assert.AreEqual(160f, content.yMax - taxi.yMax, 0.5f); Assert.AreEqual(taxi.yMax, free.yMax, 0.5f); Assert.AreEqual(taxi.yMin, tests.yMin, 0.5f, "both columns end together"); Assert.AreEqual(17.5f, free.yMin - tests.yMax, 0.5f);
+            Assert.AreEqual(1047.5f, taxi.width, 0.5f); Assert.AreEqual(757.5f, free.width, 0.5f); Assert.Less(taxi.xMax - free.xMin, ModeSelectionScreen.CardSlant * 1.25f, "the slanted edges do not touch");
+            Assert.AreEqual(new Vector2(250f, 107.5f), s.cards[0].pill.rectTransform.sizeDelta);
         }
 
         [Test] public void Shimmer_OnlyOnTaxiPlay_AtMostOne_AndHonoursTheSwitch()
@@ -210,27 +204,29 @@ namespace RealDrive.Tests
             Assert.AreSame(art.taxi, s.Card(GameMode.TaxiMissions).icon.sprite); Assert.AreSame(art.freeRoam, s.Card(GameMode.FreeRoam).icon.sprite);
             foreach (var c in s.cards)
             {
-                var pic = c.icon.rectTransform.sizeDelta; var window = ((RectTransform)c.icon.transform.parent).sizeDelta;
-                Assert.IsNotNull(c.icon.transform.parent.GetComponent<UnityEngine.UI.Mask>(), c.mode + " rounded mask");
-                Assert.AreEqual(c.icon.sprite.rect.width / c.icon.sprite.rect.height, pic.x / pic.y, 0.01f, c.mode + " not stretched");
-                Assert.GreaterOrEqual(pic.x, window.x - 0.01f); Assert.GreaterOrEqual(pic.y, window.y - 0.01f);
-                Assert.Greater(c.border.transform.GetSiblingIndex(), c.icon.transform.parent.GetSiblingIndex(), "border on top");
+                var size = c.icon.rectTransform.sizeDelta; float aspect = c.icon.sprite.rect.width / c.icon.sprite.rect.height;
+                foreach (float zoom in new[] { 1.03f, 1.08f })
+                {
+                    var crop = SlantPicture.Crop(size, aspect, c.icon.focus, zoom); Assert.AreEqual(size.x / size.y, crop.width * aspect / crop.height, 0.01f, c.mode + " not stretched");
+                    Assert.GreaterOrEqual(crop.xMin, -1e-4f, c.mode + " covers"); Assert.GreaterOrEqual(crop.yMin, -1e-4f); Assert.LessOrEqual(crop.xMax, 1.0001f); Assert.LessOrEqual(crop.yMax, 1.0001f);
+                }
+                Assert.AreEqual(size + Vector2.one * 7.5f, c.frame.rectTransform.sizeDelta, "the rim stays visible on all sides"); Assert.Greater(c.icon.slant, 0f);
             }
             var back = s.backButton.GetComponent<UnityEngine.UI.Image>();
-            Assert.AreSame(art.btnBack, back.sprite); Assert.GreaterOrEqual(back.rectTransform.sizeDelta.y - back.raycastPadding.y - back.raycastPadding.w, 96f - 0.01f);
+            Assert.AreSame(SlantArt.Load().glass, back.sprite); Assert.GreaterOrEqual(back.rectTransform.sizeDelta.y - back.raycastPadding.y - back.raycastPadding.w, 96f - 0.01f);
         }
 
         [Test] public void CardFramesAndInsets_ComeFromPaintedArt_AndLockedLooksDifferent()
         {
-            var art = ModeArt.Load(); Assert.IsNotNull(art);
-            Assert.IsNotNull(art.card); Assert.IsNotNull(art.cardLocked); Assert.IsNotNull(art.inset); Assert.IsNotNull(art.insetLocked);
+            var art = ModeArt.Load(); Assert.IsNotNull(art); var kit = SlantArt.Load(); Assert.IsNotNull(kit);
+            Assert.IsNotNull(kit.cardEdge); Assert.IsNotNull(kit.steelEdge); Assert.IsNotNull(kit.gold); Assert.IsNotNull(kit.glass);
             var s = Make(new FakeLoader(), 3);
-            Assert.AreSame(art.card, s.Card(GameMode.FreeRoam).frame.sprite); Assert.AreSame(art.cardLocked, s.Card(GameMode.Challenges).frame.sprite);
-            Assert.AreSame(art.insetLocked, s.Card(GameMode.Challenges).inset.sprite);
-            Assert.AreSame(art.challengesLocked, s.Card(GameMode.Challenges).icon.sprite, "darkened picture"); Assert.AreSame(art.borderLocked, s.Card(GameMode.Challenges).border.sprite);
+            Assert.AreSame(kit.cardEdge, s.Card(GameMode.FreeRoam).frame.sprite); Assert.AreSame(kit.steelEdge, s.Card(GameMode.Challenges).frame.sprite);
+            Assert.AreSame(kit.glass, s.Card(GameMode.Challenges).pill.sprite); Assert.AreSame(kit.gold, s.Card(GameMode.FreeRoam).pill.sprite);
+            Assert.AreSame(art.challengesLocked, s.Card(GameMode.Challenges).icon.sprite, "darkened picture");
             Assert.IsTrue(s.Card(GameMode.Challenges).lockIcon.gameObject.activeSelf); Assert.IsFalse(s.Card(GameMode.FreeRoam).lockIcon.gameObject.activeSelf);
             var open = Make(new FakeLoader(), 9);
-            Assert.AreSame(art.challenges, open.Card(GameMode.Challenges).icon.sprite, "full colour when unlocked"); Assert.AreSame(art.card, open.Card(GameMode.Challenges).frame.sprite); Assert.IsFalse(open.Card(GameMode.Challenges).lockIcon.gameObject.activeSelf);
+            Assert.AreSame(art.challenges, open.Card(GameMode.Challenges).icon.sprite, "full colour when unlocked"); Assert.AreSame(kit.cardEdge, open.Card(GameMode.Challenges).frame.sprite); Assert.IsFalse(open.Card(GameMode.Challenges).lockIcon.gameObject.activeSelf);
         }
     }
 }

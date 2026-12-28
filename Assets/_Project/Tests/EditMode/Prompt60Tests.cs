@@ -63,11 +63,11 @@ namespace RealDrive.Tests
             var m = UnityEngine.Object.Instantiate(Prefab<MainMenuScreen>("MainMenuScreen"), Host(), false); m.Bind(_profiles, _save, new FakeLoader()); _screens.Push(m, true); return m;
         }
 
-        [Test] public void Menu_SaysFreeCoins_AndHasTheScreen()
+        [Test] public void Menu_SaysWatchAndEarn_AndHasTheScreen()
         {
             var m = Prefab<MainMenuScreen>("MainMenuScreen"); Assert.IsNotNull(m.getCoinsPrefab); var texts = m.GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text).ToArray();
-            CollectionAssert.Contains(texts, "GET COINS"); CollectionAssert.Contains(texts, "FREE COINS"); Assert.IsFalse(texts.Any(t => t.Contains("1000")));
-            RectTransform big = (RectTransform)m.coinsButton.transform.Find("Big"), icon = (RectTransform)m.coinsButton.transform.Find("Icon"), card = (RectTransform)m.coinsButton.transform; Assert.LessOrEqual(big.anchoredPosition.x + big.sizeDelta.x + 10f, card.sizeDelta.x + icon.anchoredPosition.x - icon.sizeDelta.x, "FREE COINS keeps clear of the icon");
+            CollectionAssert.Contains(texts, "GET COINS"); CollectionAssert.Contains(texts, "WATCH AND EARN"); Assert.IsFalse(texts.Any(t => t.Contains("1000")));
+            RectTransform title = (RectTransform)m.coinsButton.transform.Find("Title"), icon = (RectTransform)m.coinsButton.transform.Find("Icon"), card = (RectTransform)m.coinsButton.transform; Assert.LessOrEqual(icon.anchoredPosition.x + icon.sizeDelta.x + 10f, title.anchoredPosition.x, "GET COINS keeps clear of the icon"); Assert.LessOrEqual(title.anchoredPosition.x + title.sizeDelta.x, card.sizeDelta.x);
         }
 
         [Test] public void GetCoins_AndPlus_BothOpenIt_BackAndAndroidBack_ReturnToTheMenu()
@@ -139,7 +139,7 @@ namespace RealDrive.Tests
         [Test] public void DaySeven_UnlocksTheFreeCar_LikeTheDailyReward()
         {
             for (int d = 0; d < 6; d++) { new DailyRewardService(_save, 1).Claim(); _now = _now.AddDays(1); }
-            var s = Screen(); Assert.AreEqual("+1500", s.dailyAmount.text); Assert.AreEqual("DAY 7 OF 7", s.dailyDay.text); s.claimButton.Click(); Assert.IsTrue(s.popup.freeCarText.gameObject.activeSelf); Assert.IsTrue(new DailyRewardService(_save, 1).FreeCarUnlocked);
+            var s = Screen(); Assert.AreEqual("+" + 1500.ToString("N0"), s.dailyAmount.text); Assert.AreEqual("DAY 7 OF 7", s.dailyDay.text); s.claimButton.Click(); Assert.IsTrue(s.popup.freeCarText.gameObject.activeSelf); Assert.IsTrue(new DailyRewardService(_save, 1).FreeCarUnlocked);
         }
 
         [Test] public void Play_OpensLevelSelection_InTaxiMode()
@@ -159,17 +159,17 @@ namespace RealDrive.Tests
         {
             var s = Screen(null, w, h); Canvas.ForceUpdateCanvases(); s.fit.Apply();
             Rect World(Transform c) { var v = new Vector3[4]; ((RectTransform)c).GetWorldCorners(v); return Rect.MinMaxRect(v[0].x, v[0].y, v[2].x, v[2].y); }
-            var cards = new[] { s.watchButton, s.claimButton, s.playButton }.Select(b => World(b.transform.parent)).ToArray(); var host = World(s.transform.parent); var bar = World(s.transform.Find("TopBar")); var note = World(s.fit.targets[0].Find("Note"));
-            for (int i = 0; i < 3; i++) { Assert.GreaterOrEqual(cards[i].xMin, host.xMin); Assert.LessOrEqual(cards[i].xMax, host.xMax); Assert.LessOrEqual(cards[i].yMax, bar.yMin, "under the top bar"); Assert.GreaterOrEqual(cards[i].yMin, note.yMax); if (i > 0) Assert.Greater(cards[i].xMin, cards[i - 1].xMax); }
+            var cards = new[] { s.watchButton, s.claimButton, s.playButton }.Select(b => World(b.transform.parent)).ToArray(); var host = World(s.transform.parent); var bar = World(s.backButton.transform); var note = World(s.fit.targets[0].Find("Note"));
+            for (int i = 0; i < 3; i++) { Assert.GreaterOrEqual(cards[i].xMin, host.xMin); Assert.LessOrEqual(cards[i].xMax, host.xMax); Assert.LessOrEqual(cards[i].yMax, bar.yMin, "under BACK and the balance"); Assert.GreaterOrEqual(cards[i].yMin, note.yMax); if (i > 0) Assert.Greater(cards[i].xMin, cards[i - 1].xMax); }
             Assert.GreaterOrEqual(note.yMin, host.yMin); Assert.LessOrEqual(World(s.toast.transform).yMax, cards[0].yMin, "the message covers no button");
             Rect title = World(s.titleText.transform), back = World(s.backButton.transform), pill = World(s.coinsText.transform.parent); Assert.Less(back.xMax, title.xMin); Assert.Less(title.xMax, pill.xMin);
         }
 
-        [Test] public void Prefab_IsCheap_NoSweep_OneTextMaterial()
+        [Test] public void Prefab_IsCheap_NoShimmer_TwoTextMaterials()
         {
             var p = Prefab<GetCoinsScreen>("GetCoinsScreen"); Assert.AreEqual(0, p.GetComponentsInChildren<UIShimmer>(true).Length); Assert.AreEqual(0, p.GetComponentsInChildren<UnityEngine.UI.LayoutGroup>(true).Length);
-            var s = Screen(); Assert.AreEqual(1, s.GetComponentsInChildren<TextMeshProUGUI>(false).Select(t => t.fontSharedMaterial).Distinct().Count(), "every text that is shown");   // hidden texts load their material only when they appear
-            s.watchButton.Click(); s.claimButton.Click(); Assert.AreEqual(1, s.GetComponentsInChildren<TextMeshProUGUI>(false).Select(t => t.fontSharedMaterial).Distinct().Count(), "also with the reward window");
+            var s = Screen(); Assert.AreEqual(2, s.GetComponentsInChildren<TextMeshProUGUI>(false).Select(t => t.fontSharedMaterial).Distinct().Count(), "the body text and the metal title");   // hidden texts load their material only when they appear
+            s.watchButton.Click(); s.claimButton.Click(); Assert.AreEqual(2, s.GetComponentsInChildren<TextMeshProUGUI>(false).Select(t => t.fontSharedMaterial).Distinct().Count(), "also with the reward window");
         }
     }
 }

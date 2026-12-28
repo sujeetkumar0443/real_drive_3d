@@ -42,16 +42,25 @@ namespace RealDrive.UI
         }
 
         // ---- text
-        /// <summary>"450 M" below 1000 m (rounded to 10 m), "1.2 KM" from 1000 m (one decimal). Negative counts as 0.</summary>
+        public const float FeetPerMetre = 3.28084f, MetresPerMile = 1609.344f;
+        const int TenthsBase = 100000, WholeBase = 200000;
+
+        /// <summary>The one place that turns metres into the distance the player reads. Below 1000 ft: feet in steps of 50 ("350 FT", under 25 ft "0 FT"); then miles with one decimal ("0.2 MI", "1.4 MI"), from 10 miles without ("12 MI"). What would round to 1000 FT is already "0.2 MI". Negative counts as 0.</summary>
         public static string DistanceText(float metres)
         {
-            if (metres < 0f) metres = 0f;
-            if (metres < 995f) { int m = Mathf.RoundToInt(metres / 10f) * 10; return m + " M"; }
-            return (Mathf.Round(metres / 100f) / 10f).ToString("0.0", CultureInfo.InvariantCulture) + " KM";
+            int key = DistanceKey(metres); var c = CultureInfo.InvariantCulture;
+            if (key >= WholeBase) return (key - WholeBase).ToString(c) + " MI";
+            if (key >= TenthsBase) return ((key - TenthsBase) / 10f).ToString("0.0", c) + " MI";
+            return (key * 50).ToString(c) + " FT";
         }
 
-        /// <summary>The value the distance text changes with (10 m steps below 1 km, 100 m steps above): the HUD rewrites the text only when this changes.</summary>
-        public static int DistanceKey(float metres) => metres < 995f ? Mathf.RoundToInt(Mathf.Max(0f, metres) / 10f) : 100000 + Mathf.RoundToInt(metres / 100f);
+        /// <summary>The value the distance text is made from: it changes exactly when the text changes, so the HUD writes a new text only then. No allocation.</summary>
+        public static int DistanceKey(float metres)
+        {
+            metres = Mathf.Max(0f, metres); int fifties = Mathf.FloorToInt(metres * FeetPerMetre / 50f + 0.5f); if (fifties < 20) return fifties;
+            float miles = metres / MetresPerMile; int tenths = Mathf.FloorToInt(miles * 10f + 0.5f);
+            return tenths < 100 ? TenthsBase + tenths : WholeBase + Mathf.FloorToInt(miles + 0.5f);
+        }
 
         /// <summary>mm:ss of the whole seconds left (rounded up, so 0:00 shows only when the time is really up).</summary>
         public static string TimerText(float secondsLeft)

@@ -25,7 +25,7 @@ namespace RealDrive.Results
     public enum FailReason { TimeUp, MoodZero, Crashed }
 
     /// <summary>
-    /// The one place that turns a result into 0-3 stars. 3 = everything delivered AND mood at least 85% AND time within 70% of the limit; 2 = everything delivered AND (mood at least 60% OR time within the limit);
+    /// The one place that turns a result into 0-3 stars. PROMPT_82: stars come from the passenger mood only. 3 = everything delivered AND mood at least 85%; 2 = everything delivered AND mood at least 60%;
     /// 1 = everything delivered; 0 = failed (the Level Failed screen, later). The time limit comes from <see cref="LevelInfo"/> (<see cref="LevelInfoCatalog"/>).
     /// </summary>
     public static class StarRating
@@ -35,9 +35,8 @@ namespace RealDrive.Results
         public static int Calculate(int delivered, int total, float moodPercent, float timeSeconds, float timeLimitSeconds)
         {
             if (total <= 0 || delivered < total) return 0;
-            bool hasLimit = timeLimitSeconds > 0f;
-            if (moodPercent >= ThreeStarMood && hasLimit && timeSeconds <= timeLimitSeconds * ThreeStarTimeFraction + 0.0001f) return 3;
-            if (moodPercent >= TwoStarMood || (hasLimit && timeSeconds <= timeLimitSeconds * TwoStarTimeFraction + 0.0001f)) return 2;
+            if (moodPercent >= ThreeStarMood) return 3;
+            if (moodPercent >= TwoStarMood) return 2;
             return 1;
         }
 

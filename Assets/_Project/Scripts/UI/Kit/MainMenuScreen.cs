@@ -8,19 +8,20 @@ using UnityEngine.UI;
 namespace RealDrive.UI
 {
     /// <summary>
-    /// Screen 6: the main menu (1920x1080 reference, landscape, safe-area aware) over the MenuHero background shifted so the car sits in the middle.
-    /// Top bar: BACK (to the profile screen), real portrait, name, "LEVEL n | GEN: x" chip, title, coins and "+". Left column: DAILY REWARD, GET COINS. Right: GARAGE, START.
+    /// Screen 6: the main menu in the slanted night-taxi style (PROMPT_73, Documentation/NewUI/ref_01). Built from <see cref="SlantKit"/>; places are the pixels of layout_01 (1536x864).
+    /// Top: BACK (to the profile screen), driver chip (portrait, name, level, gender), coins with "+", gear. Left: OPEN CITY TAXI, GARAGE, DAILY REWARD, GET COINS. Bottom: SETTINGS, PRIVACY, RATE US, version, START.
     /// PROMPT_54: the Daily Reward opens by itself as a pop-up over the menu (<see cref="DailyRewardPrompter"/>); after a claim the card counts down to the next one.
-    /// Bottom left: SETTINGS, PRIVACY, RATE US. The middle stays free. Light sweep only on START, DAILY REWARD and GARAGE (staggered). Actions live in <see cref="MainMenuFlow"/>. Android Back asks "QUIT GAME?".
+    /// Actions live in <see cref="MainMenuFlow"/>. Android Back asks "QUIT GAME?".
     /// </summary>
     public sealed class MainMenuScreen : UIScreen
     {
-        public const float ShimmerCycle = 3f, ShimmerSweep = 1.2f, ShimmerStagger = 0.7f, ShimmerTilt = -20f, ShimmerWidth = 260f;
-        /// <summary>Fraction of the screen width the background is shifted right so the car is in the centre (0 = off).</summary>
-        public const float BackgroundShift = 0.18f;
+        /// <summary>START: one sweep of 0.75 s every 2 s. DAILY REWARD and GARAGE: 0.8 s every 4 s, one after the other.</summary>
+        public const float ShimmerCycle = 2f, ShimmerSweep = 0.75f, RowCycle = 4f, RowSweep = 0.8f, ShimmerStagger = 0.22f, ShimmerWidth = 200f;
 
         public UIButton playButton, backButton, plusButton, dailyButton, coinsButton, garageButton, settingsButton, privacyButton, rateButton;
+        [Tooltip("The gear in the top bar: the same action as SETTINGS.")] public UIButton gearButton;
         public Image avatarPortrait, dailyBadge;
+        [Tooltip("Shown while the driver has no portrait.")] public Image avatarIcon;
         public GameObject readyBadge;
         public TextMeshProUGUI nameText, levelText, coinsText, versionText, titleText, nextRewardText;
         [Tooltip("Shown over the menu; empty = the card opens the Daily Reward scene.")] public DailyRewardScreen dailyPopupPrefab;
@@ -28,6 +29,7 @@ namespace RealDrive.UI
         public PopupDialog quitPopup;
         public ToastView toast;
         public UIBackground heroBackground;
+        public SlantFx fx;
 
         ProfileService _profiles; ISaveService _save; ISceneLoader _loader;
         bool _bound, _wired;
@@ -36,163 +38,140 @@ namespace RealDrive.UI
 
         /// <summary>START, DAILY REWARD, GARAGE: the only three buttons with the light sweep.</summary>
         public UIButton[] ShimmerButtons => new[] { playButton, dailyButton, garageButton };
-        public UIButton[] ComingSoonButtons => new[] { rateButton };
         public bool QuitPopupOpen => quitPopup != null && quitPopup.gameObject.activeSelf;
         public DailyRewardScreen DailyPopup => _dailyPopup;
         /// <summary>The Get Coins screen (made the first time it is opened, then kept).</summary>
         public GetCoinsScreen Coins => _coins;
         public bool CoinsOpen => _coins != null && _screens != null && _screens.Top == _coins;
 
-        // ------------------------------------------------------------------ build helpers
-        static readonly Vector2 TL = new Vector2(0f, 1f), TR = new Vector2(1f, 1f), BL = new Vector2(0f, 0f), BR = new Vector2(1f, 0f), TC = new Vector2(0.5f, 1f), MID = new Vector2(0.5f, 0.5f), ML = new Vector2(0f, 0.5f), MR = new Vector2(1f, 0.5f);
-        static readonly Color Brown = new Color(0.2f, 0.08f, 0.0f), Navy = new Color(0.02f, 0.05f, 0.16f), Gold = new Color(1f, 0.82f, 0.2f);
-
-        static Image Pic(string name, Transform parent, Sprite sprite, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size, bool raycast = false)
-        {
-            var im = UiFactory.CreateImage(name, parent, Color.white); im.sprite = sprite; im.raycastTarget = raycast; im.preserveAspect = false; im.enabled = sprite != null;
-            UiFactory.Place(im.rectTransform, anchor, pivot, pos, size);
-            return im;
-        }
-
-        /// <summary>Text that shrinks (never below 60%) instead of overflowing its box, so nothing is clipped or runs out of its card.</summary>
-        static TextMeshProUGUI Txt(UITheme t, Transform parent, string name, string text, int size, TextAlignmentOptions align, Color color, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 box, Color? outline = null, float outlineWidth = 0.22f)
-        {
-            var tmp = KitFactory.Text(t, name, parent, text, size, align, outline.HasValue, color);
-            if (outline.HasValue) { tmp.outlineColor = outline.Value; tmp.outlineWidth = outlineWidth; }
-            tmp.enableAutoSizing = true; tmp.fontSizeMax = size; tmp.fontSizeMin = size * 0.6f;
-            UiFactory.Place(tmp.rectTransform, anchor, pivot, pos, box);
-            return tmp;
-        }
-
-        static MenuIconSlot Icon(Transform parent, string name, Sprite sprite, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
-        {
-            var im = Pic(name, parent, sprite, anchor, pivot, pos, size); im.preserveAspect = true;
-            var slot = im.gameObject.AddComponent<MenuIconSlot>(); slot.image = im; slot.sprite = sprite;
-            return slot;
-        }
-
-        /// <summary>A button with a drawn frame. With `shimmerOffset` >= 0 it gets the light sweep: a mask child in the shape of the card holds the streak, so icons that pop out of the card are not clipped.</summary>
-        static UIButton Card(UITheme t, Transform parent, string name, Sprite frame, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size, float shimmerOffset = -1f, float streakAlpha = 0.5f)
-        {
-            var img = Pic(name, parent, frame, anchor, pivot, pos, size, true);
-            img.enabled = true;
-            var b = img.gameObject.AddComponent<UIButton>(); b.SetupSprites(frame);
-            if (shimmerOffset >= 0f && t.shimmerEnabled && t.shimmerStreak != null && frame != null)
-            {
-                var clip = Pic("ShimmerClip", img.transform, frame, MID, MID, Vector2.zero, size);
-                clip.color = Color.white;
-                var mask = clip.gameObject.AddComponent<Mask>(); mask.showMaskGraphic = false;
-                var streak = UiFactory.CreateImage("Shimmer", clip.transform, Color.white); streak.sprite = t.shimmerStreak; streak.raycastTarget = false;
-                var r = streak.rectTransform; r.anchorMin = r.anchorMax = ML; r.pivot = MID; r.sizeDelta = new Vector2(ShimmerWidth, size.y);
-                streak.gameObject.SetActive(false);
-                var sh = clip.gameObject.AddComponent<UIShimmer>(); sh.streak = streak;
-                sh.Configure(ShimmerCycle, ShimmerSweep, streakAlpha, ShimmerTilt, shimmerOffset);
-                b.shimmer = sh;
-            }
-            return b;
-        }
-
         // ------------------------------------------------------------------ build
+        static readonly Vector2 TL = new Vector2(0f, 1f), TR = Vector2.one, BL = Vector2.zero, BR = new Vector2(1f, 0f), MID = new Vector2(0.5f, 0.5f);
+
         public static MainMenuScreen Build(UITheme t, Transform parent)
         {
-            var art = MenuArt.Load(); var icons = IconLibrary.Load();
-            Sprite Ic(IconId id) => icons != null ? icons.Sprite(id) : null;
+            var art = SlantArt.Need();
             var root = UiFactory.CreateRect("MainMenuScreen", parent); UiFactory.Stretch(root);
             root.gameObject.AddComponent<CanvasGroup>();
-            var s = root.gameObject.AddComponent<MainMenuScreen>();
-            s.heroBackground = UIBackground.Build(root, BackgroundId.MenuHero, t.backgroundGradient, "Background", BackgroundShift);
-            s.BindBackground(s.heroBackground);
-
-            // ---- top bar: the band is full width, its contents stay inside the safe area
-            var band = Pic("TopBar", root, art.topBar, TC, TC, Vector2.zero, new Vector2(0f, 168f), true);
-            band.type = Image.Type.Sliced; band.rectTransform.anchorMin = TL; band.rectTransform.anchorMax = TR; band.rectTransform.sizeDelta = new Vector2(0f, 168f);
+            var s = root.gameObject.AddComponent<MainMenuScreen>(); s.fx = root.gameObject.AddComponent<SlantFx>();
+            s.heroBackground = SlantKit.Background(t, root, BackgroundId.MenuHero, art.menuBackground, true); s.BindBackground(s.heroBackground);
+            Lights(art, s.heroBackground.PictureRect);
+            SlantKit.Shade(root, art.menuShade); SlantKit.Particles(art, root, 1f);
             var safe = UiFactory.CreateRect("SafeArea", root); UiFactory.Stretch(safe); safe.gameObject.AddComponent<SafeAreaFitter>();
-            BuildTopBar(t, art, icons, s, safe);
 
-            // ---- left column (about 24% of the width)
-            var col = UiFactory.CreateRect("Column", safe); UiFactory.Place(col, TL, TL, Vector2.zero, new Vector2(480f, 1080f));
-            var sz = new Vector2(460f, 146f);
-            s.dailyButton = Card(t, col, "DailyReward", art.cardGold, TL, TL, new Vector2(40f, -265f), new Vector2(460f, 166f), ShimmerStagger, 0.55f);
-            Txt(t, s.dailyButton.transform, "Title", "DAILY\nREWARD", 52, TextAlignmentOptions.TopLeft, Color.white, TL, TL, new Vector2(44f, -10f), new Vector2(270f, 100f), Brown, 0.55f).lineSpacing = -22f;
-            var ready = Pic("Ready", s.dailyButton.transform, art.readyBadge, BL, BL, new Vector2(46f, 12f), new Vector2(150f, 40f));
-            s.readyBadge = ready.gameObject;
-            Txt(t, ready.transform, "Text", "READY!", 26, TextAlignmentOptions.Center, Color.white, MID, MID, new Vector2(-4f, 1f), new Vector2(130f, 34f), new Color(0.02f, 0.25f, 0.05f), 0.25f);
-            s.nextRewardText = Txt(t, s.dailyButton.transform, "NextReward", "", 24, TextAlignmentOptions.Left, Color.white, BL, BL, new Vector2(46f, 12f), new Vector2(256f, 40f), Brown, 0.3f); s.nextRewardText.gameObject.SetActive(false);
-            Icon(s.dailyButton.transform, "Icon", Ic(IconId.CoinBag), MR, MR, new Vector2(-8f, 0f), new Vector2(136f, 136f));
-            var dotRing = Pic("BadgeRing", s.dailyButton.transform, t.circle, TR, MID, new Vector2(-4f, -2f), new Vector2(40f, 40f));
-            s.dailyBadge = Pic("Badge", dotRing.transform, t.circle, MID, MID, Vector2.zero, new Vector2(32f, 32f)); s.dailyBadge.color = new Color(0.95f, 0.15f, 0.18f);
+            BuildTopBar(t, art, s, safe);
+            BuildTitle(t, art, s, safe);
 
-            s.coinsButton = Card(t, col, "GetCoins", art.cardBlue, TL, TL, new Vector2(40f, -461f), sz);
-            Txt(t, s.coinsButton.transform, "Small", "GET COINS", 38, TextAlignmentOptions.Left, Color.white, TL, TL, new Vector2(44f, -12f), new Vector2(300f, 48f), Navy, 0.22f);
-            Txt(t, s.coinsButton.transform, "Big", "FREE COINS", 58, TextAlignmentOptions.Left, Gold, TL, TL, new Vector2(44f, -58f), new Vector2(284f, 70f), Brown, 0.3f);
-            Icon(s.coinsButton.transform, "Icon", Ic(IconId.VideoCoins), MR, MR, new Vector2(-8f, -4f), new Vector2(110f, 110f));
+            s.garageButton = Row(t, art, s, safe, "Garage", art.iconGarage, "GARAGE", 346f, 0.55f, true, 2f * ShimmerStagger);
+            Subtitle(art, s.garageButton.transform, "Small", "CHOOSE YOUR CAR");
+            s.dailyButton = Row(t, art, s, safe, "DailyReward", art.iconGift, "DAILY REWARD", 450f, 0.67f, true, ShimmerStagger);
+            s.readyBadge = Subtitle(art, s.dailyButton.transform, "Ready", "YOUR GIFT IS READY").gameObject;
+            s.nextRewardText = Subtitle(art, s.dailyButton.transform, "NextReward", ""); s.nextRewardText.gameObject.SetActive(false);
+            var ring = SlantKit.Icon("BadgeRing", s.dailyButton.transform, t.circle, 346f, 12f, 20f, 20f); ring.color = SlantKit.Ink;
+            s.dailyBadge = SlantKit.Icon("Badge", ring.transform, t.circle, 2f, 2f, 16f, 16f); s.dailyBadge.color = new Color(0.95f, 0.15f, 0.18f);
+            s.coinsButton = Row(t, art, s, safe, "GetCoins", art.iconVideo, "GET COINS", 554f, 0.79f, false, 0f);
+            Subtitle(art, s.coinsButton.transform, "Small", "WATCH AND EARN");
 
-            // ---- right column: GARAGE in the middle between the top bar and START
-            s.garageButton = Card(t, safe, "Garage", art.garageCard, new Vector2(1f, 0.6037f), TR, new Vector2(-40f, 0f), new Vector2(465f, 184f), ShimmerStagger * 2f, 0.5f);
-            Txt(t, s.garageButton.transform, "Small", "SELECT YOUR CAR", 23, TextAlignmentOptions.Left, new Color(0.8f, 0.9f, 1f), TL, TL, new Vector2(66f, -26f), new Vector2(230f, 36f), Navy, 0.2f);
-            Txt(t, s.garageButton.transform, "Big", "GARAGE", 62, TextAlignmentOptions.Left, Color.white, TL, TL, new Vector2(62f, -62f), new Vector2(240f, 80f), Navy, 0.25f);
-            Icon(s.garageButton.transform, "Icon", Ic(IconId.CarGarage), MR, MR, new Vector2(16f, 14f), new Vector2(200f, 150f));
-
-            // ---- START
-            s.playButton = Card(t, safe, "Start", art.startButton, BR, BR, new Vector2(-45f, 52f), new Vector2(510f, 156f), 0f, 0.65f);
-            var st = Txt(t, s.playButton.transform, "Label", "START", 100, TextAlignmentOptions.Center, new Color(0.02f, 0.04f, 0.03f), MID, MID, new Vector2(-28f, 4f), new Vector2(320f, 120f));
-            st.fontStyle = FontStyles.Italic | FontStyles.UpperCase | FontStyles.Bold;
-            s.playButton.label = st;
-            Pic("Chevron", s.playButton.transform, art.chevron, MR, MR, new Vector2(-62f, 4f), new Vector2(62f, 50f));
-
-            // ---- bottom left: three indigo buttons and the version
-            var small = new Vector2(300f, 106f);
-            s.settingsButton = SmallButton(t, art, safe, "Settings", "SETTINGS", Ic(IconId.Gear), 44f, small);
-            s.privacyButton = SmallButton(t, art, safe, "Privacy", "PRIVACY", Ic(IconId.Shield), 372f, small);
-            s.rateButton = SmallButton(t, art, safe, "RateUs", "RATE US", Ic(IconId.Star), 700f, small);
-            s.versionText = KitFactory.Text(t, "Version", safe, "V" + Application.version, 22, TextAlignmentOptions.Left, false, new Color(0.9f, 0.95f, 1f));
-            UiFactory.Place(s.versionText.rectTransform, BL, BL, new Vector2(46f, 8f), new Vector2(240f, 30f));
+            BuildStart(t, art, s, safe);
+            s.settingsButton = SmallButton(art, s, safe, "Settings", "SETTINGS", 52f, 0.9f); s.settingsButton.gameObject.SetActive(false);   // the gear in the top bar opens Settings
+            // beside the menu column, not under it: on wide phones the rows reach down to the bottom edge
+            s.privacyButton = SmallButton(art, s, safe, "Privacy", "PRIVACY", 470f, 0.97f);
+            s.rateButton = SmallButton(art, s, safe, "RateUs", "RATE US", 650f, 1.04f);
+            s.versionText = SlantKit.Text(art, "Version", safe, "V" + Application.version, SlantWeight.SemiBold, 16f, SlantKit.Grey, TextAlignmentOptions.Left, 1f);
+            SlantKit.Put(s.versionText.rectTransform, BL, 54f, 5f, 200f, 20f);
 
             s.toast = ToastView.Build(t, safe);
             s.quitPopup = KitFactory.CreatePopup(t, root);
-            var yes = s.quitPopup.yes;   // the screen shows exactly three shimmers: START, DAILY REWARD, GARAGE
+            var yes = s.quitPopup.yes;   // the screen has exactly three main sweeps: START, DAILY REWARD, GARAGE
             if (yes.shimmer != null) { DestroyImmediate(yes.shimmer.streak.gameObject); var m = yes.GetComponent<Mask>(); DestroyImmediate(yes.shimmer); if (m != null) DestroyImmediate(m); yes.shimmer = null; }
+            SlantKit.Finish(s.fx, 0.5f);
             return s;
         }
 
-        static void BuildTopBar(UITheme t, MenuArt art, IconLibrary icons, MainMenuScreen s, RectTransform safe)
+        /// <summary>Headlights and roof sign: soft lights that belong to the picture and move with its zoom.</summary>
+        static void Lights(SlantArt art, RectTransform picture)
         {
-            // BACK (red, angled right edge, white arrow)
-            s.backButton = Card(t, safe, "Back", art.backButton, TL, TL, new Vector2(6f, -4f), new Vector2(160f, 132f));
-            Pic("Arrow", s.backButton.transform, t.Icon(UiIcon.Back), MID, MID, new Vector2(-8f, 2f), new Vector2(72f, 72f)).preserveAspect = true;
-
-            // avatar: the real portrait (CharacterLibrary) in a thin cyan frame
-            var frame = Pic("AvatarFrame", safe, art.avatarFrame, TL, TL, new Vector2(188f, -16f), new Vector2(100f, 100f));
-            frame.type = Image.Type.Sliced; frame.pixelsPerUnitMultiplier = 1f;
-            var clip = UiFactory.CreateRect("PortraitClip", frame.transform); UiFactory.Place(clip, MID, MID, Vector2.zero, new Vector2(84f, 84f)); clip.gameObject.AddComponent<RectMask2D>();
-            s.avatarPortrait = UiFactory.CreateImage("Portrait", clip, Color.white); s.avatarPortrait.raycastTarget = false; s.avatarPortrait.preserveAspect = true;
-            UiFactory.Place(s.avatarPortrait.rectTransform, TC, TC, new Vector2(0f, 2f), new Vector2(84f, 105f));
-
-            s.nameText = Txt(t, safe, "Name", "DRIVER", 44, TextAlignmentOptions.Left, Color.white, TL, TL, new Vector2(308f, -8f), new Vector2(330f, 54f), Navy, 0.3f);
-            var chip = Pic("LevelChip", safe, art.levelChip, TL, TL, new Vector2(308f, -66f), new Vector2(280f, 42f));
-            s.levelText = Txt(t, chip.transform, "Text", "LEVEL 1 | GEN: MALE", 22, TextAlignmentOptions.Center, new Color(0.02f, 0.12f, 0.3f), MID, MID, new Vector2(0f, 1f), new Vector2(236f, 34f));
-
-            // title with a soft glow behind it
-            Pic("TitleGlow", safe, t.glow, TC, TC, new Vector2(0f, 10f), new Vector2(820f, 190f)).color = new Color(0.4f, 0.8f, 1f, 0.55f);
-            s.titleText = Txt(t, safe, "Title", "MAIN MENU", 84, TextAlignmentOptions.Center, new Color(0.78f, 0.93f, 1f), TC, TC, new Vector2(0f, -22f), new Vector2(720f, 100f), new Color(0.05f, 0.25f, 0.55f), 0.18f);
-            s.titleText.fontStyle = FontStyles.Italic | FontStyles.UpperCase | FontStyles.Bold;
-            s.titleText.enableVertexGradient = true; s.titleText.colorGradient = new VertexGradient(new Color(0.95f, 1f, 1f), new Color(0.95f, 1f, 1f), new Color(0.35f, 0.7f, 1f), new Color(0.35f, 0.7f, 1f));
-
-            // coins pill (coin icon + gold amount) and the green "+"
-            var pill = Pic("CoinsPill", safe, art.coinsPill, TR, TR, new Vector2(-128f, -30f), new Vector2(320f, 65f));
-            pill.type = Image.Type.Sliced;
-            var coinIcon = Pic("Coin", pill.transform, icons != null ? icons.coin : null, ML, ML, new Vector2(10f, 0f), new Vector2(58f, 58f)); coinIcon.preserveAspect = true;
-            s.coinsText = Txt(t, pill.transform, "Amount", "0", 44, TextAlignmentOptions.Center, Gold, MID, MID, new Vector2(24f, 1f), new Vector2(210f, 54f), Brown, 0.25f);
-            s.plusButton = Card(t, safe, "Plus", art.plusButton, TR, TR, new Vector2(-40f, -30f), new Vector2(72f, 72f));
+            void Light(string name, Sprite sprite, float x, float y, float w, float h, Color c, float low, float high, float from)
+            {
+                var im = SlantKit.Pic(name, picture, sprite, c); UiFactory.Place(im.rectTransform, new Vector2(x / 1536f, 1f - y / 864f), MID, Vector2.zero, new Vector2(w, h) * SlantKit.U);
+                var p = im.gameObject.AddComponent<SlantPulse>(); p.target = im; p.low = low; p.high = high; p.period = 2f; p.from = from; c.a = low; im.color = c;
+            }
+            foreach (float x in new[] { 1003f, 1392f })
+            {
+                Light("Headlight", art.flare, x, 529f, 200f, 200f, SlantKit.Hex(0xc4dcff), 0.55f, 0.95f, 0.9f);
+                Light("Streak", art.streak, x, 529f, 420f, 3f, SlantKit.Hex(0xc8e4ff), 0.1f, 0.28f, 0.9f);
+            }
+            Light("RoofSign", art.dot, 1025f, 321f, 200f, 200f, SlantKit.Hex(0xffc828), 0.12f, 0.3f, 0f);
         }
 
-        static UIButton SmallButton(UITheme t, MenuArt art, RectTransform parent, string name, string label, Sprite icon, float x, Vector2 size)
+        static void BuildTopBar(UITheme t, SlantArt art, MainMenuScreen s, RectTransform safe)
         {
-            var b = Card(t, parent, name, art.indigoButton, BL, BL, new Vector2(x, 52f), size);
-            var tx = Txt(t, b.transform, "Label", label, 30, TextAlignmentOptions.Left, Color.white, ML, ML, new Vector2(34f, 2f), new Vector2(170f, 50f), Navy, 0.22f);
-            b.label = tx;
-            Icon(b.transform, "Icon", icon, MR, MR, new Vector2(-32f, 2f), new Vector2(66f, 66f));
+            const float Drop = 60f * SlantKit.U;
+            s.backButton = SlantKit.BackChip(t, art, safe, 52f, 30f, 78f, 62f); s.fx.Slide((RectTransform)s.backButton.transform, 0.1f, 0f, Drop);
+
+            var chip = SlantKit.Glass(art, "Driver", safe); SlantKit.Put(chip.rectTransform, 138f, 30f, 330f, 62f); s.fx.Slide(chip.rectTransform, 0.1f, 0f, Drop);
+            var ring = SlantKit.Icon("AvatarRing", chip.transform, t.circle, 24f, 7f, 48f, 48f); ring.color = SlantKit.Gold;
+            var face = SlantKit.Icon("AvatarFace", ring.transform, t.circle, 2f, 2f, 44f, 44f); face.color = SlantKit.Hex(0x1b2436); face.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            s.avatarIcon = SlantKit.Icon("Person", face.transform, art.iconPerson, 2f, 2f, 40f, 40f);
+            s.avatarPortrait = SlantKit.Icon("Portrait", face.transform, null, 0f, 2f, 44f, 55f); s.avatarPortrait.enabled = false;
+            s.nameText = SlantKit.Text(art, "Name", chip.transform, "DRIVER", SlantWeight.Black, 30f, Color.white); SlantKit.Put(s.nameText.rectTransform, 86f, 4f, 220f, 36f);
+            s.levelText = SlantKit.Text(art, "Level", chip.transform, "LEVEL 1", SlantWeight.Bold, 17f, SlantKit.Gold, TextAlignmentOptions.Left, 2f); SlantKit.Put(s.levelText.rectTransform, 87f, 36f, 222f, 20f);
+            SlantKit.Sweep(t, chip.transform, SlantKit.Slant, 3.2f, 0.7f);
+
+            var coins = SlantKit.ValueChip(t, art, safe, "CoinsChip", 138f, 30f, 276f, 62f, art.iconCoin, 36f, 3.35f, out s.coinsText, 48f); s.fx.Slide(coins.rectTransform, 0.2f, 0f, Drop);
+            var plus = SlantKit.Pic("Plus", coins.transform, art.gold); SlantKit.PutCentred(plus.rectTransform, TR, 20f, 11f, 44f, 40f); s.plusButton = SlantKit.MakeButton(plus, 11f, art.goldDisabled);
+            SlantKit.Icon("Icon", plus.transform, art.iconPlus, 10f, 8f, 24f, 24f);
+
+            s.gearButton = SlantKit.GlassButton(art, "SettingsGear", safe, TR, 52f, 30f, 78f, 62f); SlantKit.Icon("Icon", s.gearButton.transform, art.iconGear, 22f, 14f, 34f, 34f); s.fx.Slide((RectTransform)s.gearButton.transform, 0.3f, 0f, Drop);
+        }
+
+        static void BuildTitle(UITheme t, SlantArt art, MainMenuScreen s, RectTransform safe)
+        {
+            const float Left = -500f * SlantKit.U;
+            s.titleText = SlantKit.MetalTitle(art, "Title", safe, "OPEN CITY", 104f, 1.8f); SlantKit.Put(s.titleText.rectTransform, 52f, 128f, 440f, 104f); s.fx.Slide(s.titleText.rectTransform, 0.25f, Left, 0f);
+            var plate = SlantKit.Pic("TaxiPlate", safe, art.plate); SlantKit.Plate(plate, 20f); SlantKit.Put(plate.rectTransform, 58f, 232f, 300f, 66f); s.fx.Slide(plate.rectTransform, 0.4f, Left, 0f);
+            var taxi = SlantKit.Text(art, "Taxi", plate.transform, "TAXI", SlantWeight.Black, 58f, SlantKit.Hex(0x10131a), TextAlignmentOptions.Center, 22f); SlantKit.Put(taxi.rectTransform, 20f, 0f, 280f, 66f);
+            SlantKit.Sweep(t, plate.transform, 20f, 2.4f, 0.7f, 90f, 0.3f);
+            var check = SlantKit.Pic("Checker", safe, art.checker); SlantKit.Put(check.rectTransform, 368f, 232f, 74f, 66f); s.fx.Slide(check.rectTransform, 0.45f, Left, 0f);
+        }
+
+        /// <summary>A menu row: glass, gold left edge, icon, title. The subtitle is added by the caller.</summary>
+        static UIButton Row(UITheme t, SlantArt art, MainMenuScreen s, RectTransform safe, string name, Sprite icon, string title, float y, float delay, bool main, float offset)
+        {
+            const float W = 390f, H = 92f;
+            var b = SlantKit.GlassButton(art, name, safe, TL, 52f, y, W, H); s.fx.Slide((RectTransform)b.transform, delay, -500f * SlantKit.U, 0f);
+            SlantKit.Put(SlantKit.Pic("Edge", b.transform, art.rowAccent).rectTransform, 0f, 0f, 20.8f, H);
+            SlantKit.Icon("Icon", b.transform, icon, 34f, 22f, 50f, 48f);
+            b.label = SlantKit.Text(art, "Title", b.transform, title, SlantWeight.Black, 40f, Color.white, TextAlignmentOptions.Left, 1f); SlantKit.Put(b.label.rectTransform, 104f, 13f, 262f, 44f);
+            if (main) SlantKit.MainSweep(t, b, art.glass, SlantKit.Slant, 160f, RowCycle, RowSweep, 0.16f, offset); else SlantKit.Sweep(t, b.transform, SlantKit.Slant, 2.44f, RowSweep, 90f, 0.12f, RowCycle);
             return b;
+        }
+
+        static TextMeshProUGUI Subtitle(SlantArt art, Transform row, string name, string text)
+        {
+            var tx = SlantKit.Text(art, name, row, text, SlantWeight.SemiBold, 20f, SlantKit.Grey, TextAlignmentOptions.Left, 1.5f); SlantKit.Put(tx.rectTransform, 105f, 57f, 258f, 24f); return tx;
+        }
+
+        static void BuildStart(UITheme t, SlantArt art, MainMenuScreen s, RectTransform safe)
+        {
+            var wrap = UiFactory.CreateRect("StartBlock", safe); SlantKit.Put(wrap, BR, 52f, 38f, 440f, 128f); s.fx.Slide(wrap, 0.85f, 520f * SlantKit.U, 0f);
+            var glow = SlantKit.Pic("Glow", wrap, art.startGlow, SlantKit.Hex(0xffb000, 0.4f)); UiFactory.Place(glow.rectTransform, MID, MID, Vector2.zero, new Vector2(602f, 290f) * SlantKit.U);
+            var pulse = glow.gameObject.AddComponent<SlantPulse>(); pulse.target = glow; pulse.low = 0.14f; pulse.high = 0.36f;
+            var edge = SlantKit.Pic("Start", wrap, art.goldEdge); SlantKit.PutCentred(edge.rectTransform, TL, 0f, 0f, 440f, 128f); s.playButton = SlantKit.MakeButton(edge, 38f);
+            var face = SlantKit.Pic("Face", edge.transform, art.gold); SlantKit.Plate(face, 37f); SlantKit.Put(face.rectTransform, 3f, 3f, 434f, 122f);
+            SlantKit.MainSweep(t, s.playButton, art.goldEdge, 38f, ShimmerWidth, ShimmerCycle, ShimmerSweep, 0.6f, 0f);
+            s.playButton.label = SlantKit.Text(art, "Label", edge.transform, "START", SlantWeight.Black, 66f, SlantKit.Ink); SlantKit.Put(s.playButton.label.rectTransform, 65f, 17f, 220f, 66f);
+            SlantKit.Put(SlantKit.Text(art, "Small", edge.transform, "TAXI MISSIONS", SlantWeight.Bold, 21f, SlantKit.Ink, TextAlignmentOptions.Left, 5f).rectTransform, 67f, 87f, 230f, 26f);
+            for (int i = 0; i < 3; i++)
+            {
+                var c = SlantKit.Icon("Chevron" + i, edge.transform, art.chevron, 283f + 28f * i, 43f, 40f, 48f); c.color = new Color(1f, 1f, 1f, 0.6f);
+                var p = c.gameObject.AddComponent<SlantPulse>(); p.kind = SlantPulse.Kind.Arrow; p.target = c; p.low = 0.25f; p.high = 1f; p.period = 1f / 1.5f; p.phase = i * 0.22f;
+            }
+        }
+
+        static UIButton SmallButton(SlantArt art, MainMenuScreen s, RectTransform safe, string name, string label, float x, float delay)
+        {
+            var b = SlantKit.GlassButton(art, name, safe, BL, x, 30f, 170f, 52f); s.fx.Slide((RectTransform)b.transform, delay, 0f, -80f * SlantKit.U);
+            b.label = SlantKit.Text(art, "Label", b.transform, label, SlantWeight.Bold, 24f, SlantKit.Soft, TextAlignmentOptions.Center, 2f); SlantKit.Put(b.label.rectTransform, 14f, 0f, 142f, 52f); return b;
         }
 
         // ------------------------------------------------------------------ binding
@@ -225,6 +204,7 @@ namespace RealDrive.UI
             garageButton.Clicked += () => MainMenuFlow.OnGarage(_loader);
             plusButton.Clicked += OpenCoins;
             settingsButton.Clicked += () => MainMenuFlow.OnSettings(_loader);
+            gearButton.Clicked += () => MainMenuFlow.OnSettings(_loader);
             privacyButton.Clicked += () => MainMenuFlow.OnPrivacy(toast);
             rateButton.Clicked += () => MainMenuFlow.OnRateUs(toast);
         }
@@ -246,13 +226,13 @@ namespace RealDrive.UI
             var look = _profiles != null ? _profiles.CurrentLook : new DriverLook(Gender.Unset, 0);
             levelText.text = ChipText(level, look.gender);
             var lib = CharacterLibrary.Load(); var entry = lib != null && look.gender != Gender.Unset ? lib.Get(look.gender, look.index) : null;
-            avatarPortrait.sprite = entry != null ? entry.portrait : null; avatarPortrait.enabled = avatarPortrait.sprite != null;
+            avatarPortrait.sprite = entry != null ? entry.portrait : null; avatarPortrait.enabled = avatarPortrait.sprite != null; avatarIcon.enabled = !avatarPortrait.enabled;
             _daily = DailyRewardService.ForCurrent(_profiles, _save, p != null && _save != null ? new ProgressStore(_save, ProfileService.ProgressKey(p.id)).AddCoins : (System.Action<int>)null);
             ShowDailyCard();
         }
 
         // ------------------------------------------------------------------ daily reward
-        /// <summary>READY! and the red dot while a reward waits, else the countdown to the next one.</summary>
+        /// <summary>YOUR GIFT IS READY and the red dot while a reward waits, else the countdown to the next one.</summary>
         void ShowDailyCard()
         {
             bool claim = _daily != null && _daily.Peek().claimable, wait = _daily != null && !claim;
@@ -269,8 +249,10 @@ namespace RealDrive.UI
             if (_dailyPopup != null) return;
             if (dailyPopupPrefab == null || _daily == null) { MainMenuFlow.OnDailyReward(_loader); return; }
             _prompter.OpenedByHand(_daily.Period); SetShimmer(true); CountShimmer(false); toast.Hide(); Sfx.Play(SfxId.UiOpen, 0.7f);
-            _dailyPopup = DailyRewardScreen.OpenOver(dailyPopupPrefab, transform, _daily, () => { _dailyPopup = null; CountShimmer(true); SetShimmer(false); Refresh(); });
+            _dailyPopup = DailyRewardScreen.OpenOver(dailyPopupPrefab, transform, _daily, () => { _dailyPopup = null; CountShimmer(true); SetShimmer(false); Refresh(); }, SavedCoins);
         }
+
+        int SavedCoins() => _profiles != null && _profiles.Current != null && _save != null ? new ProgressStore(_save, ProfileService.ProgressKey(_profiles.Current.id)).Coins : 0;
 
         // ------------------------------------------------------------------ get coins
         /// <summary>GET COINS and "+": the Get Coins screen on top of the menu in the same screen stack, so the menu is hidden and Android Back works.</summary>

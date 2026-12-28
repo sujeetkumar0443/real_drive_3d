@@ -5,10 +5,11 @@ using UnityEngine.UI;
 
 namespace RealDrive.UI
 {
-    /// <summary>One cell of the country grid: flag in a framed rounded square (gloss on top), the name under it. Selected = cyan ring and glow, scale 1.08, green tick badge. All fields are assigned by <see cref="Build"/>.</summary>
+    /// <summary>One cell of the country grid: the flat flag in a rounded frame (gloss on top), the name under it. Selected = gold frame and glow, a little larger. All fields are assigned by <see cref="Build"/>.</summary>
     public sealed class CountryTileView : MonoBehaviour
     {
-        public const float TileSize = 150f, CellWidth = 194f, CellHeight = 210f, SelectedScale = 1.08f, FlagInset = 6f;
+        /// <summary>`TileSize` is the width of the framed flag (4:3).</summary>
+        public const float TileSize = 184f, TileHeight = 139f, CellWidth = 200f, CellHeight = 196f, SelectedScale = 1.08f, FlagInset = 5f;
 
         public string code;
         public RectTransform tile;
@@ -18,35 +19,30 @@ namespace RealDrive.UI
         public bool Selected { get; private set; }
 
         [SerializeField] Sprite _frameNormal, _frameSelected;   // set by Build; serialized so the saved scene keeps its frames
-        [SerializeField] Color _labelNormal, _labelSelected;
 
-        public static CountryTileView Build(UITheme t, CountryArt art, Transform parent, Country country)
+        public static CountryTileView Build(SlantArt art, Transform parent, Country country)
         {
+            var mid = new Vector2(0.5f, 0.5f);
             var cell = UiFactory.CreateRect("Tile_" + country.code, parent); cell.sizeDelta = new Vector2(CellWidth, CellHeight);
             cell.anchorMin = cell.anchorMax = new Vector2(0f, 1f); cell.pivot = new Vector2(0.5f, 1f);
             var v = cell.gameObject.AddComponent<CountryTileView>(); v.code = country.code;
-            v._frameNormal = art.flagFrame; v._frameSelected = art.flagFrameSelected;
-            v._labelNormal = new Color(0.80f, 0.88f, 1f); v._labelSelected = t.cyan;
+            v._frameNormal = art.flagRing; v._frameSelected = art.flagRingOn;
 
-            v.tile = UiFactory.CreateRect("Tile", cell); UiFactory.Place(v.tile, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -TileSize * 0.5f), new Vector2(TileSize, TileSize));   // pivot in the middle: the selected scale grows evenly
-            v.glow = UiFactory.CreateImage("Glow", v.tile, new Color(t.cyan.r, t.cyan.g, t.cyan.b, 1f)); v.glow.sprite = t.glow; v.glow.raycastTarget = false;
-            UiFactory.Place(v.glow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(TileSize + 96f, TileSize + 96f));
-            v.flag = UiFactory.CreateImage("Flag", v.tile, Color.white); v.flag.sprite = FlagLibrary.Get(country.code); v.flag.raycastTarget = false; v.flag.preserveAspect = false;
-            UiFactory.Place(v.flag.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(TileSize - 2f * FlagInset, TileSize - 2f * FlagInset));
-            v.gloss = UiFactory.CreateImage("Gloss", v.tile, Color.white); v.gloss.sprite = art.flagGloss; v.gloss.raycastTarget = false; UiFactory.Stretch(v.gloss.rectTransform);
-            v.frame = UiFactory.CreateImage("Frame", v.tile, Color.white); v.frame.sprite = art.flagFrame; v.frame.raycastTarget = true; UiFactory.Stretch(v.frame.rectTransform);
+            v.tile = UiFactory.CreateRect("Tile", cell); UiFactory.Place(v.tile, new Vector2(0.5f, 1f), mid, new Vector2(0f, -TileHeight * 0.5f), new Vector2(TileSize, TileHeight));   // pivot in the middle: the selected scale grows evenly
+            v.glow = SlantKit.Pic("Glow", v.tile, art.boxGlow, new Color(1f, 0.69f, 0f, 0.9f)); v.glow.type = Image.Type.Sliced; v.glow.pixelsPerUnitMultiplier = 2.6f;
+            UiFactory.Place(v.glow.rectTransform, mid, mid, Vector2.zero, new Vector2(TileSize + 36f, TileHeight + 36f));
+            v.flag = SlantKit.Pic("Flag", v.tile, FlagLibrary.Get(country.code)); v.flag.preserveAspect = false;
+            UiFactory.Place(v.flag.rectTransform, mid, mid, Vector2.zero, new Vector2(TileSize - 2f * FlagInset, TileHeight - 2f * FlagInset));
+            v.gloss = SlantKit.Pic("Gloss", v.tile, art.flagGloss); UiFactory.Place(v.gloss.rectTransform, mid, mid, Vector2.zero, v.flag.rectTransform.sizeDelta);
+            v.frame = SlantKit.Pic("Frame", v.tile, art.flagRing); v.frame.type = Image.Type.Sliced; v.frame.fillCenter = true; v.frame.raycastTarget = true; UiFactory.Stretch(v.frame.rectTransform);
             v.button = v.frame.gameObject.AddComponent<Button>(); v.button.targetGraphic = v.frame; v.button.transition = Selectable.Transition.None;
 
-            var ring = UiFactory.CreateImage("Badge", v.tile, new Color(1f, 1f, 1f)); ring.sprite = t.circle; ring.raycastTarget = false; v.badge = ring;
-            UiFactory.Place(ring.rectTransform, new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-6f, -4f), new Vector2(54f, 54f));
-            var disc = UiFactory.CreateImage("Disc", ring.transform, new Color(0.13f, 0.82f, 0.45f)); disc.sprite = t.circle; disc.raycastTarget = false;
-            UiFactory.Place(disc.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(46f, 46f));
-            var tick = UiFactory.CreateImage("Tick", disc.transform, Color.white); tick.sprite = t.Icon(UiIcon.Check); tick.raycastTarget = false; tick.preserveAspect = true;
-            UiFactory.Place(tick.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(34f, 34f));
+            // the second gold line of the chosen flag
+            v.badge = SlantKit.Pic("Badge", v.tile, art.flagRingOn); v.badge.type = Image.Type.Sliced; UiFactory.Stretch(v.badge.rectTransform);
+            v.badge.rectTransform.offsetMin = new Vector2(-2f, -2f); v.badge.rectTransform.offsetMax = new Vector2(2f, 2f);
 
-            v.label = KitFactory.Text(t, "Name", cell, country.name, t.smallSize, TextAlignmentOptions.Center, true, v._labelNormal);
-            UiFactory.Place(v.label.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -TileSize - 14f), new Vector2(CellWidth - 2f, 40f));
-            v.label.enableAutoSizing = true; v.label.fontSizeMax = t.smallSize; v.label.fontSizeMin = t.smallSize * 0.62f;
+            v.label = SlantKit.Text(art, "Name", cell, country.name, SlantWeight.Bold, 22f, Color.white, TextAlignmentOptions.Center);
+            UiFactory.Place(v.label.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -TileHeight - 14f), new Vector2(CellWidth - 6f, 34f));
             v.SetSelected(false);
             return v;
         }
@@ -57,7 +53,6 @@ namespace RealDrive.UI
             tile.localScale = selected ? new Vector3(SelectedScale, SelectedScale, 1f) : Vector3.one;
             frame.sprite = selected ? _frameSelected : _frameNormal;
             glow.gameObject.SetActive(selected); badge.gameObject.SetActive(selected);
-            label.color = selected ? _labelSelected : _labelNormal;
         }
     }
 }

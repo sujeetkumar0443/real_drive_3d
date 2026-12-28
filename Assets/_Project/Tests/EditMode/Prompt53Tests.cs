@@ -122,7 +122,7 @@ namespace RealDrive.Tests
         static Rect World(RectTransform rt) { var c = new Vector3[4]; rt.GetWorldCorners(c); return Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y); }
         static float Gap(Rect a, Rect b) => new Vector2(Mathf.Max(0f, Mathf.Max(a.xMin - b.xMax, b.xMin - a.xMax)), Mathf.Max(0f, Mathf.Max(a.yMin - b.yMax, b.yMin - a.yMax))).magnitude;
 
-        /// <summary>PROMPT_57 (approved picture): the wheel is 440 wide and the hand brake 58 above it; RECALIBRATE sits close to the left indicator (PROMPT_64: 14 px, left of it, clear of the arc). Everything else keeps the 90 pixels.</summary>
+        /// <summary>PROMPT_57 (approved picture): the wheel is 440 wide and the hand brake 22 above it (PROMPT_78); RECALIBRATE sits close to the left indicator (PROMPT_64: 14 px, left of it, clear of the arc). Everything else keeps the 90 pixels.</summary>
         [Test] public void WheelAndRecalibrate_StayNinetyPixelsFromEverythingElse()
         {
             var hud = MakeHud();
@@ -132,7 +132,7 @@ namespace RealDrive.Tests
                 hud.SetControlScheme(scheme);
                 foreach (var p in others)
                 {
-                    float least = scheme == ControlScheme.Wheel && p == hud.handbrakePad ? 58f : scheme == ControlScheme.Tilt && p == hud.indicatorLeftPad ? 14f : 90f;
+                    float least = scheme == ControlScheme.Wheel && p == hud.handbrakePad ? 22f : scheme == ControlScheme.Tilt && p == hud.indicatorLeftPad ? 14f : 90f;
                     Assert.GreaterOrEqual(Gap(World(control), World((RectTransform)p.transform)), least - 0.1f, control.name + " - " + p.name);
                 }
                 Assert.GreaterOrEqual(Gap(World(control), World(hud.speedArc.rectTransform)), 17f - 0.1f, control.name + " - speedometer");

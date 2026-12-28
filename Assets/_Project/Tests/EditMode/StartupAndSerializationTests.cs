@@ -55,8 +55,8 @@ namespace RealDrive.Tests
         [Test] public void DailyCardView_KeepsItsArt_InASerializedField_AndAfterAPrefabRoundTrip()
         {
             var theme = AssetDatabase.LoadAssetAtPath<UITheme>(ThemePath);
-            var art = AssetDatabase.LoadAssetAtPath<RewardArt>("Assets/_Project/Resources/RewardArt.asset");
-            Assert.IsNotNull(art, "build the daily reward screen first"); Assert.IsNotNull(art.dayBlue); Assert.IsNotNull(art.dayGold);
+            var art = AssetDatabase.LoadAssetAtPath<SlantArt>("Assets/_Project/Resources/SlantArt.asset");
+            Assert.IsNotNull(art, "build the slant style first"); Assert.IsNotNull(art.cardBox); Assert.IsNotNull(art.cardBoxOn);
             var host = new GameObject("H", typeof(RectTransform)); _made.Add(host);
             var v = DailyCardView.Build(theme, art, host.transform, 2);
             Assert.IsTrue(HasRef(v, "_base"), "_base must be serialized"); Assert.IsTrue(HasRef(v, "_gold"), "_gold must be serialized");
@@ -67,9 +67,9 @@ namespace RealDrive.Tests
                 var saved = PrefabUtility.SaveAsPrefabAsset(v.gameObject, path);
                 var loaded = saved.GetComponent<DailyCardView>();
                 loaded.SetState(DayState.Today);
-                Assert.AreSame(art.dayGold, loaded.frame.sprite, "today card shows the gold frame after the prefab round trip");
+                Assert.AreSame(art.cardBoxOn, loaded.frame.sprite, "today card shows the gold frame after the prefab round trip");
                 loaded.SetState(DayState.Upcoming);
-                Assert.AreSame(art.dayBlue, loaded.frame.sprite, "upcoming card shows the blue frame");
+                Assert.AreSame(art.cardBox, loaded.frame.sprite, "upcoming card shows the blue frame");
             }
             finally { AssetDatabase.DeleteAsset(path); }
         }
@@ -87,16 +87,14 @@ namespace RealDrive.Tests
         {
             var theme = AssetDatabase.LoadAssetAtPath<UITheme>(ThemePath);
             var host = new GameObject("H", typeof(RectTransform)); _made.Add(host);
-            var cArt = AssetDatabase.LoadAssetAtPath<CountryArt>("Assets/_Project/Resources/CountryArt.asset");
-            Assert.IsNotNull(cArt);
-            var tile = CountryTileView.Build(theme, cArt, host.transform, CountryData.All[0]);
+            var tile = CountryTileView.Build(SlantArt.Need(), host.transform, CountryData.All[0]);
             Assert.IsTrue(HasRef(tile, "_frameNormal")); Assert.IsTrue(HasRef(tile, "_frameSelected"));
 
-            var modeArt = AssetDatabase.LoadAssetAtPath<ModeArt>("Assets/_Project/Resources/ModeArt.asset");
+            var modeArt = AssetDatabase.LoadAssetAtPath<SlantArt>("Assets/_Project/Resources/SlantArt.asset");
             if (modeArt != null)
             {
                 var go = new GameObject("Mode", typeof(RectTransform), typeof(Image)); go.transform.SetParent(host.transform, false);
-                var mv = go.AddComponent<ModeCardView>(); mv.SetSprites(modeArt, theme);
+                var mv = go.AddComponent<ModeCardView>(); mv.SetSprites(modeArt);
                 Assert.IsTrue(HasRef(mv, "_card")); Assert.IsTrue(HasRef(mv, "_pillOn"));
             }
 

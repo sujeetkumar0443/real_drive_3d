@@ -130,7 +130,7 @@ namespace RealDrive.UI
             _countdown.text = n > 0 ? n.ToString() : (n == 0 ? "GO" : "");
         }
 
-        /// <summary>Distance in metres (rounded to 5 m) and the edge arrow towards the target; hasTarget false hides both.</summary>
+        /// <summary>Distance (feet or miles, <see cref="HudMath.DistanceText"/>) and the edge arrow towards the target; hasTarget false hides both.</summary>
         /// <summary>The old placeholder bar has no ring: its objective text already says what happens.</summary>
         public void SetZone(bool show, float progress, bool pickup, bool paused) { }
 
@@ -140,8 +140,8 @@ namespace RealDrive.UI
         {
             if (_arrowText != null) _arrowText.color = pickup ? UiTheme.MarkerPickup : UiTheme.MarkerDrop;
             if (!hasTarget) { _distance.text = ""; _shownDist = int.MinValue; _arrow.gameObject.SetActive(false); return; }
-            int d = Mathf.RoundToInt(metres / 5f) * 5;
-            if (d != _shownDist) { _shownDist = d; _distance.text = d + " m"; }
+            int d = HudMath.DistanceKey(metres);
+            if (d != _shownDist) { _shownDist = d; _distance.text = HudMath.DistanceText(metres); }
             if (_cam == null) _cam = Camera.main;
             if (_cam == null) { _arrow.gameObject.SetActive(false); return; }
             Vector3 sp = _cam.WorldToScreenPoint(worldTarget + Vector3.up * 1.5f);

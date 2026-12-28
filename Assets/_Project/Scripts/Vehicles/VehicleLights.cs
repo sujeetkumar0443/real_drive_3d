@@ -22,6 +22,9 @@ namespace RealDrive.Vehicles
         [Tooltip("Show the renderers only while the group is on (lamps that have no 'off' look).")]
         public bool toggleRenderers;
 
+        [Tooltip("Zero or more: darken the lens base to this grey while lit, keeping its alpha (own lenses, PROMPT_80).")]
+        public float litBase = -1f;
+
         [NonSerialized] int _last = -1;
         [NonSerialized] System.Collections.Generic.List<Material> _inst;
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
@@ -55,6 +58,7 @@ namespace RealDrive.Vehicles
                     var m = _inst[i]; if (m == null) continue;
                     m.SetColor(EmissionId, c);
                     if (tintBase) m.SetColor(BaseColorId, level >= 2 ? baseOn : (level == 1 ? baseDim : baseOff));
+                    else if (litBase >= 0f) { float g = level > 0 ? litBase : 1f; m.SetColor(BaseColorId, new Color(g, g, g, m.GetColor(BaseColorId).a)); }
                 }
             }
             else if (toggleRenderers)
@@ -95,6 +99,13 @@ namespace RealDrive.Vehicles
         /// <summary>Indicator flash rate shared with the HUD pads: 1 Hz = 0.5 s on, 0.5 s off.</summary>
         public const float IndicatorHz = CarLampLogic.IndicatorHz;
 
+        [SerializeField, Tooltip("The model's own lenses light up (PROMPT_79): no lamp patches from the catalog.")] bool ownLenses;
+        public bool OwnLenses => ownLenses;
+        public LightGroup ReverseLights => reverseLights;
+        public LightGroup LeftIndicators => leftIndicators;
+        public LightGroup RightIndicators => rightIndicators;
+        public void UseOwnLenses() => ownLenses = true;
+
         VehicleController _car;
         CarLightLayout _layout;
 
@@ -109,10 +120,19 @@ namespace RealDrive.Vehicles
             headlights = head; brakeLights = brake; reverseLights = reverse; leftIndicators = left; rightIndicators = right;
         }
 
+        /// <summary>The shared colours of LampLook on this car's own lenses.</summary>
+        public void ApplyLook()
+        {
+            void Set(LightGroup g, Color on, Color dim) { g.emissionOn = on; g.emissionDim = dim; g.litBase = LampLook.LitBase; }
+            Set(headlights, LampLook.Head, Color.black); Set(brakeLights, LampLook.Brake, LampLook.Tail); Set(reverseLights, LampLook.Reverse, Color.black);
+            Set(leftIndicators, LampLook.Indicator, Color.black); Set(rightIndicators, LampLook.Indicator, Color.black);
+        }
+
         void Awake() => _car = GetComponent<VehicleController>();
 
         void Start()
         {
+            if (ownLenses) { ApplyLook(); return; }   // the model's own lenses; _layout stays null
             // the prefabs carry the older pinkish values
             brakeLights.emissionOn = CarLampLogic.LensBrake; brakeLights.emissionDim = CarLampLogic.LensTail;
             var info = GetComponent<PlayerCarInfo>();

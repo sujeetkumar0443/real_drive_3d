@@ -39,6 +39,12 @@ namespace RealDrive.UI
         [Header("Digital speedometer (PROMPT_64)")]
         [Tooltip("Digits 0-9 of the kit with their blue light, 5 x 2 cells; one block of the arc with its light; soft shade; white rounded box of the gear.")] public Sprite speedDigits, speedBlock, speedShade, gearBox;
 
+        [Header("New buttons and panels (PROMPT_78, Documentation/NewUI)")]
+        public Sprite roundButton, pedalBrake, pedalGas, symPause, symCam, symLight, symHorn, symBrk, symLeft, symRight;
+        public Sprite panelCoins, panelTimer, panelCard, panelBanner, buttonGlow, shadeCorner, shadeBottom;
+        public Sprite[] NewArt => new[] { roundButton, pedalBrake, pedalGas, symPause, symCam, symLight, symHorn, symBrk, symLeft, symRight, panelCoins, panelTimer, panelCard, panelBanner, buttonGlow, shadeCorner, shadeBottom };
+        public bool HasNewArt => System.Array.TrueForAll(NewArt, s => s != null);
+
         [Header("Atlas (written by the builder)")]
         [Tooltip("The same pictures on two shared pages, found by name (HudAtlasBuilder).")] public Sprite[] atlas = new Sprite[0];
         /// <summary>The atlas copy of a picture, or the picture itself when it is not on a page.</summary>
@@ -55,6 +61,6 @@ namespace RealDrive.UI
         public bool HasSpeedometer => speedDigits != null && speedBlock != null && speedShade != null && gearBox != null;
         public bool HasMapBox => mapFrame != null && mapPlate != null && turnRight != null && turnStraight != null && mapCar != null && compassDisc != null && compassNeedle != null && mapPinPickup != null && mapPinDropoff != null && mapPlaces.Length == (int)MapPlaceKind.Count && System.Array.TrueForAll(mapPlaces, s => s != null);
         public Sprite HornSprite => horn != null ? horn : hornPlaceholder;
-        public bool Complete => pad != null && padBig != null && padShadow != null && padRing != null && pillDark != null && moodTrack != null && moodFill != null && moodGloss != null && HasSpeedometer && HasMapBox && groundRing != null && beam != null && HasZone && hornPlaceholder != null && wheel != null && wheelRim != null && tiltIcon != null;
+        public bool Complete => HasNewArt && pad != null && padBig != null && padShadow != null && padRing != null && pillDark != null && moodTrack != null && moodFill != null && moodGloss != null && HasSpeedometer && HasMapBox && groundRing != null && beam != null && HasZone && hornPlaceholder != null && wheel != null && wheelRim != null && tiltIcon != null;
     }
 }

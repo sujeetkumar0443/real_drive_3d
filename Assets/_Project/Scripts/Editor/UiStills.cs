@@ -426,7 +426,7 @@ if (mode == 42 || mode == 43) s.credits.Open();
             clock = start;
             DailyFlow.OpenedFromMenu = true;
             var screen = DailyRewardScreen.Build(theme, parent);
-            screen.Bind(svc, null);
+            progress.AddCoins(12450); screen.Bind(svc, null, () => progress.Coins);
             if (claimToday) { screen.Claim(); screen.popup.Finish(); }
             return screen;
         }
@@ -453,7 +453,7 @@ if (mode == 42 || mode == 43) s.credits.Open();
                 var scaler = cv.GetComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1920, 1080); scaler.matchWidthOrHeight = 0.5f;
 
                 GameplayHud hudShown = null; CountryScreen countryShown = null; DailyRewardScreen dailyShown = null; ModeSelectionScreen modeShown = null; LevelSelectionScreen levelShown = null; LevelCompleteScreen completeShown = null; LevelFailedScreen failedShown = null; PauseOverlay pauseShown = null; SettingsScreen settingsShown = null;
-                if (mode == PrivacyBuilder.Still || mode == PrivacyBuilder.Still + 1) { UIShimmer.ResetForTests(); var privacy = PrivacyScreen.Build(theme, cv.transform, PrivacyBuilder.Edge(theme)); if (mode > PrivacyBuilder.Still) privacy.toast.Show(SettingsFlow.PageNotOpened); }
+                if (mode == PrivacyBuilder.Still || mode == PrivacyBuilder.Still + 1) { UIShimmer.ResetForTests(); var privacy = PrivacyScreen.Build(theme, cv.transform); if (mode > PrivacyBuilder.Still) privacy.toast.Show(SettingsFlow.PageNotOpened); }
                 else if (mode >= 6200 && mode <= 6207) { SkipDemo62.Build(theme, cv.transform, mode); Canvas.ForceUpdateCanvases(); foreach (var bg in cv.GetComponentsInChildren<UIBackground>()) bg.Apply(); SkipDemo62.Measure(); }
                 else if (mode >= 6210 && mode <= 6213) { completeShown = BuildReplay62(theme, cv.transform, mode); Canvas.ForceUpdateCanvases(); foreach (var bg in completeShown.GetComponentsInChildren<UIBackground>()) bg.Apply(); }
                 else if (mode >= 6000 && mode <= 6003) { var coins60 = BuildCoins60(cv.transform, mode); Canvas.ForceUpdateCanvases(); coins60.fit.Apply(); coins60.Background.Apply(); }

@@ -2,6 +2,7 @@ using RealDrive.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace RealDrive.UI
 {
@@ -11,7 +12,7 @@ namespace RealDrive.UI
     /// </summary>
     public sealed class LoadingScreen : UIScreen
     {
-        public const float MinSeconds = 1.5f, TipSeconds = 3f;
+        public const float MinSeconds = 1.5f, TipSeconds = 3f, LogoScale = 0.55f;
 
         public static readonly string[] Tips =
         {
@@ -36,46 +37,47 @@ namespace RealDrive.UI
 
         // ---- fields (assigned by Build, saved in the prefab)
         public ProgressBar progress;
-        public TextMeshProUGUI titleText, loadingText, percentText, tipText, versionText;
+        public RectTransform logo;
+        public TextMeshProUGUI loadingText, percentText, tipText, versionText;
 
         AsyncOperation _op;
         float _elapsed;
         bool _loading;
         int _shownPercent = -1, _shownTip = -1;
 
-        /// <summary>Builds the layout under `parent` (a full-screen canvas rect): replaceable background, then the safe-area foreground.</summary>
+        /// <summary>Builds the layout under `parent` (a full-screen canvas rect): replaceable background, then the safe-area foreground (layout_10, second page).</summary>
         public static LoadingScreen Build(UITheme t, Transform parent)
         {
+            var art = SlantArt.Need();
             var root = UiFactory.CreateRect("LoadingScreen", parent); UiFactory.Stretch(root);
             root.gameObject.AddComponent<CanvasGroup>();
             var screen = root.gameObject.AddComponent<LoadingScreen>();
+            var fx = root.gameObject.AddComponent<SlantFx>();
 
-            screen.BindBackground(UIBackground.Build(root, BackgroundId.SharedRoad, t.backgroundGradient));
+            var back = UIBackground.Build(root, BackgroundId.SharedRoad, t.backgroundGradient); screen.BindBackground(back);
+            back.gameObject.AddComponent<SlantZoom>().background = back;
+            SlantKit.Shade(root, art.levelShade);
 
             var safe = UiFactory.CreateRect("SafeArea", root); UiFactory.Stretch(safe); safe.gameObject.AddComponent<SafeAreaFitter>();
 
-            screen.titleText = KitFactory.Text(t, "Logo", safe, "REAL DRIVE <color=#4DEBB0>3D</color>", 64, TextAlignmentOptions.Center, true);
-            screen.titleText.richText = true;
-            Anchor(screen.titleText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -50), new Vector2(900, 90), new Vector2(0.5f, 1f));
+            screen.logo = SlantDialog.Logo(art, safe, 30f, LogoScale);
+            fx.Slide(screen.logo, 0.1f, 0f, 75f);
 
-            screen.loadingText = KitFactory.Text(t, "LoadingText", safe, "LOADING...", t.bodySize, TextAlignmentOptions.Left, true, t.cyan);
-            Anchor(screen.loadingText.rectTransform, new Vector2(0.5f, 0f), new Vector2(-560, 232), new Vector2(500, 56), new Vector2(0f, 0f));
+            var low = SlantPage.Layer("Bottom", safe);
+            var bottom = new Vector2(0.5f, 0f);
+            // layout pixels of the 1536x864 page, hung from the bottom middle
+            void At(RectTransform r, float x, float y, float w, float h) => UiFactory.Place(r, bottom, new Vector2(0.5f, 0.5f), new Vector2(x + w * 0.5f - 768f, 864f - y - h * 0.5f) * SlantKit.U, new Vector2(w, h) * SlantKit.U);
 
-            screen.progress = KitFactory.Progress(t, "Progress", safe, new Vector2(1120, 20));
-            Anchor((RectTransform)screen.progress.transform, new Vector2(0.5f, 0f), new Vector2(-70, 190), new Vector2(1120, 20), new Vector2(0.5f, 0f));
+            screen.loadingText = SlantKit.MetalTitle(art, "LoadingText", low, "LOADING", 52f, 1.0f); At(screen.loadingText.rectTransform, 218f, 652f, 420f, 60f);
+            screen.percentText = SlantKit.Text(art, "Percent", low, "0%", SlantWeight.Black, 52f, SlantKit.Gold, TextAlignmentOptions.Right); At(screen.percentText.rectTransform, 1118f, 652f, 200f, 60f);
+            screen.progress = SlantDialog.Bar(art, "Progress", low); At((RectTransform)screen.progress.transform, 218f, 724f, 1100f, 14f);
+            screen.tipText = SlantKit.Text(art, "Tip", low, "TIP: " + Tips[0], SlantWeight.Bold, 28f, SlantKit.Hex(0xdfe5ef), TextAlignmentOptions.Center, 3f); At(screen.tipText.rectTransform, 168f, 764f, 1200f, 40f);
+            fx.Slide(low, 0.25f, 0f, -75f);
 
-            screen.percentText = KitFactory.Text(t, "Percent", safe, "0%", t.bodySize, TextAlignmentOptions.Left, true);
-            Anchor(screen.percentText.rectTransform, new Vector2(0.5f, 0f), new Vector2(510, 178), new Vector2(150, 56), new Vector2(0f, 0f));
-
-            screen.tipText = KitFactory.Text(t, "Tip", safe, Tips[0], t.smallSize + 4, TextAlignmentOptions.Center, false, t.mutedText);
-            Anchor(screen.tipText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 110), new Vector2(1400, 50), new Vector2(0.5f, 0f));
-
-            screen.versionText = KitFactory.Text(t, "Version", safe, "V" + Application.version, t.smallSize, TextAlignmentOptions.Right, false, t.mutedText);
-            Anchor(screen.versionText.rectTransform, new Vector2(1f, 0f), new Vector2(-30, 24), new Vector2(300, 40), new Vector2(1f, 0f));
+            screen.versionText = SlantKit.Text(art, "Version", safe, "V" + Application.version, SlantWeight.Bold, 18f, SlantKit.Hex(0x8f9ab0), TextAlignmentOptions.Right, 3f);
+            var corner = new Vector2(1f, 0f); UiFactory.Place(screen.versionText.rectTransform, corner, corner, new Vector2(-30f, 20f), new Vector2(300f, 36f));
             return screen;
         }
-
-        static void Anchor(RectTransform rt, Vector2 anchor, Vector2 pos, Vector2 size, Vector2 pivot) { rt.anchorMin = rt.anchorMax = anchor; rt.pivot = pivot; rt.anchoredPosition = pos; rt.sizeDelta = size; }
 
         /// <summary>Editor still / preview: shows the screen as it looks at a given real progress and time.</summary>
         public void Preview(float asyncProgress, float elapsed)
@@ -100,7 +102,7 @@ namespace RealDrive.UI
         public override bool OnBack() => _loading;   // Android back is ignored while loading
 
         void SetPercent(int p) { if (p == _shownPercent) return; _shownPercent = p; percentText.text = p + "%"; }
-        void SetTip(int i) { if (i == _shownTip) return; _shownTip = i; tipText.text = Tips[i]; }
+        void SetTip(int i) { if (i == _shownTip) return; _shownTip = i; tipText.text = "TIP: " + Tips[i]; }
 
         void Update()
         {

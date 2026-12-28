@@ -7,26 +7,23 @@ using UnityEngine.UI;
 namespace RealDrive.UI
 {
     /// <summary>
-    /// The Pause screen as an overlay of the game scene (not a screen of the UIScreenManager): one canvas above the HUD, a single dark Image over the frozen game (no blur), the glass panel with the PAUSED banner,
+    /// The Pause screen as an overlay of the game scene (not a screen of the UIScreenManager): one canvas above the HUD, a dark Image over the frozen game (no blur), a shade on the left, the PAUSED title,
     /// "LEVEL n | NAME" (or FREE ROAM), RESUME / RESTART / SETTINGS / HOME, the SOUND and MUSIC toggles and a square ad to the right that exist only while the screen is open. Everything under <see cref="content"/> is inactive while closed
     /// and the component has no Update, so a closed pause costs nothing. All logic of opening, closing and loading is in <see cref="PauseFlow"/>.
     /// </summary>
     public sealed class PauseOverlay : MonoBehaviour
     {
-        // ---- reference layout (1920x1080, top-left origin)
-        public static readonly Vector2 PanelPosition = new Vector2(110f, 207f), PanelSize = new Vector2(640f, 700f);
-        public static readonly Vector2 BannerPosition = new Vector2(230f, 173f), BannerSize = new Vector2(400f, 100f);
-        public const float TitleY = 292f;                        // top of the "LEVEL n | NAME" line
-        public static readonly Vector2 ButtonSize = new Vector2(480f, 90f);
-        public const float ButtonX = 190f, ButtonTop = 342f, ButtonPitch = 105f, ButtonZoneBottom = 747f;
-        public static readonly Vector2 ToggleSize = new Vector2(90f, 90f);
-        public const float ToggleGap = 40f, ToggleBottomInset = 115f;
+        // ---- reference layout (1920x1080 units, top-left origin = the layout pixels of layout_07 x 1.25)
+        public const float ButtonX = 165f, ButtonWidth = 650f, ResumeHeight = 140f, RowHeight = 115f;
+        public static readonly Vector2 ToggleSize = new Vector2(110f, 110f);
+        public const float ToggleTop = 902.5f, ToggleFirstLeft = 200f, ToggleGap = 27.5f;
         public static readonly Vector2 AdPosition = new Vector2(920f, 165f);
         public const int SortingOrder = 60;
-        public const float DimAlpha = 0.6f;
+        public const float DimAlpha = 0.8f, RowSlant = 30f;
+        static readonly float[] LevelTops = { 300f, 465f, 600f, 735f }, FreeTops = { 367.5f, 532.5f, 667.5f };   // FREE ROAM: three rows in the middle of the same zone
 
         public GameObject content;
-        public Image dim, panel, banner;
+        public Image dim;
         public TextMeshProUGUI bannerText, levelLine;
         public UIButton resumeButton, restartButton, settingsButton, homeButton, soundButton, musicButton;
         public Image soundIcon, musicIcon, soundSlash, musicSlash;
@@ -34,31 +31,27 @@ namespace RealDrive.UI
         public PopupDialog confirm;
         public ToastView toast;
         public DesignFit fit;
+        public SlantFx fx;
 
-        [SerializeField] PauseArt _art;   // set by Build; serialized
-        static readonly Vector2 TL = new Vector2(0f, 1f), MID = new Vector2(0.5f, 0.5f), LM = new Vector2(0f, 0.5f);
-        static readonly Color DarkNavy = new Color(0.02f, 0.06f, 0.2f), LevelBlue = new Color(0.66f, 0.8f, 1f);
+        static readonly Vector2 TL = new Vector2(0f, 1f);
 
         public bool IsOpen => content != null && content.activeSelf;
         public bool ConfirmOpen => confirm != null && confirm.gameObject.activeSelf;
         public int ShimmerCount => GetComponentsInChildren<UIShimmer>(true).Length;
-        public static float ToggleTop => PanelPosition.y + PanelSize.y - ToggleBottomInset;   // panel bottom - 115
-        public static float ToggleLeft(int i) => PanelPosition.x + PanelSize.x * 0.5f - (ToggleSize.x * 2 + ToggleGap) / 2f + i * (ToggleSize.x + ToggleGap);
+        public static float ToggleLeft(int i) => ToggleFirstLeft + i * (ToggleSize.x + ToggleGap);
 
-        /// <summary>Top of button `index` when `count` buttons are shown: 4 buttons start at y342, 3 buttons are centred in the same zone.</summary>
-        public static float ButtonY(int index, int count) => ButtonTop + (4 - count) * ButtonPitch * 0.5f + index * ButtonPitch;
+        /// <summary>Top of row `index` when `count` rows are shown (4 in a level, 3 in Free Roam).</summary>
+        public static float ButtonY(int index, int count) => count == 4 ? LevelTops[index] : FreeTops[index];
 
         // ------------------------------------------------------------------ build
         /// <summary>Builds the overlay under `parent`. withCanvas = true gives the root its own Canvas (sorting order 60), CanvasScaler and GraphicRaycaster (the prefab / the game scene); false keeps it a plain child of an existing canvas (tests, stills).</summary>
         public static PauseOverlay Build(UITheme t, Transform parent, bool withCanvas)
         {
-            var art = PauseArt.Load();
-            if (art == null || !art.Complete) throw new System.InvalidOperationException("Pause art missing: run Real Drive > UI > Build Pause Screen first.");
-            if (IconLibrary.Get(IconId.Gear) == null) throw new System.InvalidOperationException("Gear icon missing: run Real Drive > UI > Build Menu Art first.");
+            var art = SlantArt.Need();
 
             var go = new GameObject("PauseOverlay", typeof(RectTransform));
             if (parent != null) go.transform.SetParent(parent, false);
-            var o = go.AddComponent<PauseOverlay>(); o._art = art;
+            var o = go.AddComponent<PauseOverlay>();
             var root = (RectTransform)go.transform;
             if (withCanvas)
             {
@@ -69,40 +62,37 @@ namespace RealDrive.UI
             UiFactory.Stretch(root);
 
             var content = UiFactory.CreateRect("Content", root); UiFactory.Stretch(content); o.content = content.gameObject;
+            var fx = o.fx = content.gameObject.AddComponent<SlantFx>();
             o.dim = UiFactory.CreateImage("Dim", content, new Color(0f, 0f, 0f, DimAlpha)); UiFactory.Stretch(o.dim.rectTransform);   // one Image over the frozen game; it also swallows every tap
+            var shade = SlantResult.SideShade(content, art.sideShadePause, 0.56f);
             var safe = UiFactory.CreateRect("SafeArea", content); UiFactory.Stretch(safe); safe.gameObject.AddComponent<SafeAreaFitter>();
             var layout = UiFactory.CreateRect("Layout", safe); UiFactory.Stretch(layout); o.fit = layout.gameObject.AddComponent<DesignFit>();
             var design = UiFactory.CreateRect("Design", layout); UiFactory.Place(design, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(1920f, 1080f));
 
-            o.panel = KitFactory.Panel(t, "Panel", design, PanelSize);
-            o.panel.color = new Color(0.5f, 0.74f, 0.82f, 0.98f);   // darker navy glass like the demo
-            UiFactory.Place(o.panel.rectTransform, TL, TL, new Vector2(PanelPosition.x, -PanelPosition.y), PanelSize);
+            o.bannerText = SlantKit.MetalTitle(art, "Title", design, "PAUSED", 108f, 0.6f); SlantKit.Put(o.bannerText.rectTransform, 150f, 50f, 500f, 118f);
+            o.levelLine = SlantKit.Text(art, "LevelLine", design, "", SlantWeight.Bold, 30f, SlantKit.Gold, TextAlignmentOptions.Left, 5f); SlantKit.Put(o.levelLine.rectTransform, 156f, 174f, 496f, 36f);
 
-            o.levelLine = KitFactory.Text(t, "LevelLine", design, "", 32, TextAlignmentOptions.Center, false, LevelBlue);
-            o.levelLine.fontStyle = FontStyles.UpperCase | FontStyles.Bold; o.levelLine.characterSpacing = 6f; o.levelLine.enableAutoSizing = true; o.levelLine.fontSizeMax = 32; o.levelLine.fontSizeMin = 22;
-            UiFactory.Place(o.levelLine.rectTransform, TL, TL, new Vector2(PanelPosition.x + 20f, -TitleY), new Vector2(PanelSize.x - 40f, 44f));
+            // each row slides in inside its own holder, so FREE ROAM can move a button without fighting the slide
+            var holders = new RectTransform[4]; for (int i = 0; i < 4; i++) { holders[i] = UiFactory.CreateRect("Row" + i, design); UiFactory.Stretch(holders[i]); }
+            o.resumeButton = Row(t, art, holders[0], "Resume", "RESUME", art.gold, art.iconPlay, SlantKit.Ink, SlantKit.Ink, 62f, 240f, 112f);
+            o.restartButton = Row(t, art, holders[1], "Restart", "RESTART", art.pauseRow, art.iconRetry, SlantKit.Gold, Color.white, 46f, 372f, 92f);
+            o.settingsButton = Row(t, art, holders[2], "Settings", "SETTINGS", art.pauseRow, art.iconGear, SlantKit.Gold, Color.white, 46f, 480f, 92f);
+            o.homeButton = Row(t, art, holders[3], "Home", "HOME", art.pauseRow, art.iconHome, SlantKit.Gold, Color.white, 46f, 588f, 92f);
+            SlantKit.MainSweep(t, o.resumeButton, art.gold, RowSlant, 160f, 4f, 0.8f, 0.6f, 0f);   // only RESUME shimmers
 
-            o.resumeButton = Big(t, o, design, "Resume", "RESUME", ButtonVariant.Green, UiIcon.Play, true);
-            o.restartButton = Big(t, o, design, "Restart", "RESTART", ButtonVariant.Blue, UiIcon.Retry, false);
-            o.settingsButton = Big(t, o, design, "Settings", "SETTINGS", ButtonVariant.Blue, UiIcon.None, false);
-            o.settingsButton.UseSet(art.indigo, art.indigoPressed, art.indigoDisabled);
-            var gear = UiFactory.CreateImage("Icon", o.settingsButton.transform, Color.white); gear.sprite = IconLibrary.Get(IconId.Gear); gear.raycastTarget = false; gear.preserveAspect = true;
-            UiFactory.Place(gear.rectTransform, LM, MID, new Vector2(84f, 2f), new Vector2(64f, 64f));
-            o.settingsButton.icon = gear; o.settingsButton.label.rectTransform.offsetMin = new Vector2(124f, 0f);
-            o.homeButton = Big(t, o, design, "Home", "HOME", ButtonVariant.Red, UiIcon.Home, false);
-
-            o.soundButton = Toggle(t, o, design, "Sound", 0, t.Icon(UiIcon.Sound), out o.soundIcon, out o.soundSlash);
-            o.musicButton = Toggle(t, o, design, "Music", 1, art.musicNote, out o.musicIcon, out o.musicSlash);
-
-            o.banner = UiFactory.CreateImage("Banner", design, Color.white); o.banner.sprite = art.banner; o.banner.raycastTarget = false;
-            UiFactory.Place(o.banner.rectTransform, TL, TL, new Vector2(BannerPosition.x, -BannerPosition.y), BannerSize);
-            o.bannerText = KitFactory.Text(t, "Title", o.banner.transform, "PAUSED", 58, TextAlignmentOptions.Center, false, Color.white);
-            o.bannerText.fontStyle = FontStyles.Italic | FontStyles.UpperCase | FontStyles.Bold; o.bannerText.enableAutoSizing = true; o.bannerText.fontSizeMax = 58; o.bannerText.fontSizeMin = 36;
-            o.bannerText.outlineColor = DarkNavy; o.bannerText.outlineWidth = 0.3f;
-            UiFactory.Stretch(o.bannerText.rectTransform); o.bannerText.rectTransform.offsetMin = new Vector2(40f, 6f); o.bannerText.rectTransform.offsetMax = new Vector2(-40f, 0f);
+            var round = UiFactory.CreateRect("Toggles", design); UiFactory.Stretch(round);
+            o.soundButton = Toggle(art, round, "Sound", 0, art.iconSound, out o.soundIcon, out o.soundSlash);
+            var second = UiFactory.CreateRect("Toggles2", design); UiFactory.Stretch(second);
+            o.musicButton = Toggle(art, second, "Music", 1, art.iconMusic, out o.musicIcon, out o.musicSlash);
 
             o.adSlot = AdSlot.Build(t, design, AdSlotType.MediumRectangle, AdPlacement.MrecPause);
             UiFactory.Place(o.adSlot.Rect, TL, TL, new Vector2(AdPosition.x, -AdPosition.y), AdSlot.MediumRectangleSize);
+            SlantResult.FrameAd(art, o.adSlot);   // the ad itself does not slide: a real ad must not move under a finger
+
+            fx.Slide(o.dim.rectTransform, 0f, 0f, 0f); fx.Slide(shade.rectTransform, 0f, 0f, 0f);
+            fx.Slide(o.bannerText.rectTransform, 0.1f, 0f, 90f * SlantKit.U); fx.Slide(o.levelLine.rectTransform, 0.25f, -200f * SlantKit.U, 0f);
+            for (int i = 0; i < 4; i++) fx.Slide(holders[i], 0.35f + 0.09f * i, -700f * SlantKit.U, 0f);
+            fx.Slide(round, 0.75f, 0f, -220f * SlantKit.U); fx.Slide(second, 0.82f, 0f, -220f * SlantKit.U);
 
             o.toast = ToastView.Build(t, safe);
             o.confirm = KitFactory.CreatePopup(t, content);   // full-screen dim + the kit popup, above everything else
@@ -115,26 +105,24 @@ namespace RealDrive.UI
             return o;
         }
 
-        static UIButton Big(UITheme t, PauseOverlay o, Transform parent, string name, string label, ButtonVariant variant, UiIcon icon, bool shimmer)
+        static UIButton Row(UITheme t, SlantArt art, Transform parent, string name, string label, Sprite plate, Sprite icon, Color iconColor, Color textColor, float size, float y, float h)
         {
-            var b = KitFactory.Button(t, name, parent, label, variant, ButtonSize, icon, null, shimmer);   // only RESUME asks for the shimmer (the kit still honours UITheme.shimmerEnabled)
-            UiFactory.Place((RectTransform)b.transform, TL, TL, new Vector2(ButtonX, -ButtonTop), ButtonSize);
-            var lb = b.label; lb.fontSize = 54; lb.fontSizeMax = 54; lb.fontSizeMin = 34; lb.fontStyle = FontStyles.Bold | FontStyles.Italic | FontStyles.UpperCase;
-            if (b.icon != null) { b.icon.rectTransform.sizeDelta = new Vector2(64f, 64f); b.icon.rectTransform.anchoredPosition = new Vector2(84f, 2f); b.label.rectTransform.offsetMin = new Vector2(124f, 0f); }
+            var b = SlantResult.Button(art, name, parent, plate, 132f, y, 520f, h, RowSlant, icon, iconColor, 44f, 76f, label, size, textColor);
+            b.label.alignment = TextAlignmentOptions.Left; b.label.characterSpacing = 2f / size * 100f; b.label.rectTransform.offsetMin = new Vector2(130f * SlantKit.U, 0f);
+            if (plate != art.gold) SlantResult.GoldEdge(b.transform, RowSlant, SlantKit.Hex(0xffc21a, 0.75f));
+            SlantKit.Sweep(t, b.transform, RowSlant, 1f + y / 600f, 0.7f);
             return b;
         }
 
-        static UIButton Toggle(UITheme t, PauseOverlay o, Transform parent, string name, int index, Sprite iconSprite, out Image icon, out Image slash)
+        static UIButton Toggle(SlantArt art, Transform parent, string name, int index, Sprite iconSprite, out Image icon, out Image slash)
         {
-            var b = KitFactory.Button(t, name, parent, "", ButtonVariant.SquareRed, ToggleSize, UiIcon.None, null, false);
+            float x = ToggleLeft(index) / SlantKit.U, y = ToggleTop / SlantKit.U, size = ToggleSize.x / SlantKit.U;
+            var glow = SlantKit.Pic(name + "Glow", parent, art.dot, SlantKit.Hex(0xffc21a, 0.35f)); SlantKit.Put(glow.rectTransform, x - 22f, y - 22f, size + 44f, size + 44f);
+            var face = SlantKit.Pic(name, parent, art.roundButton); SlantKit.PutCentred(face.rectTransform, TL, x, y, size, size);
+            var b = face.gameObject.AddComponent<UIButton>(); b.SetupSprites(art.roundButton);
             b.gameObject.AddComponent<UiSound>().role = UiSoundRole.Toggle;
-            UiFactory.Place((RectTransform)b.transform, TL, TL, new Vector2(ToggleLeft(index), -ToggleTop), ToggleSize);
-            b.UseSet(o._art.toggleOn, o._art.toggleOnPressed, o._art.toggleOff);
-            icon = UiFactory.CreateImage("Icon", b.transform, Color.white); icon.sprite = iconSprite; icon.raycastTarget = false; icon.preserveAspect = true;
-            UiFactory.Place(icon.rectTransform, MID, MID, new Vector2(0f, 4f), new Vector2(54f, 54f));
-            b.icon = icon;
-            slash = UiFactory.CreateImage("Slash", b.transform, Color.white); slash.sprite = o._art.slash; slash.raycastTarget = false; slash.preserveAspect = true;
-            UiFactory.Place(slash.rectTransform, MID, MID, new Vector2(0f, 4f), new Vector2(70f, 70f));
+            icon = SlantKit.Icon("Icon", b.transform, iconSprite, (size - 44f) * 0.5f, (size - 44f) * 0.5f, 44f, 44f); b.icon = icon;
+            slash = SlantKit.Icon("Slash", b.transform, art.iconMuteSlash, (size - 62f) * 0.5f, (size - 62f) * 0.5f, 62f, 62f);
             slash.gameObject.SetActive(false);
             return b;
         }
@@ -161,12 +149,16 @@ namespace RealDrive.UI
         public void ShowToast(string message) { if (toast != null) toast.Show(message); }
 
         /// <summary>Called by <see cref="PauseFlow.Open"/>: fills the texts, lays out the buttons and switches the content (and the ad slot) on.</summary>
-        public void Show()
+        public void Show() => Show(true);
+
+        void Show(bool replay)
         {
             Wire();
             Refresh();
             if (!content.activeSelf) Sfx.Play(SfxId.UiOpen, 0.7f);
+            bool opening = !content.activeSelf;
             content.SetActive(true);
+            if (opening && replay && Application.isPlaying) fx.Show(0f);   // runs on unscaled time, so it moves while the game stands still
             fit.Apply();
         }
 
@@ -183,7 +175,7 @@ namespace RealDrive.UI
         }
 
         /// <summary>BACK from Settings: shows the pause again (toggles re-read because SOUND / MUSIC may have changed).</summary>
-        public void Resume() { Suspended = false; Show(); }
+        public void Resume() { Suspended = false; Show(false); }
 
         public void Hide()
         {
@@ -205,7 +197,7 @@ namespace RealDrive.UI
             for (int i = 0; i < order.Length; i++)
             {
                 if (order[i] == restartButton && free) continue;
-                ((RectTransform)order[i].transform).anchoredPosition = new Vector2(ButtonX, -ButtonY(n, count)); n++;
+                var rt = (RectTransform)order[i].transform; rt.anchoredPosition = new Vector2(ButtonX + ButtonWidth * 0.5f, -ButtonY(n, count) - rt.sizeDelta.y * 0.5f); n++;
             }
             RefreshToggles();
         }
@@ -219,10 +211,9 @@ namespace RealDrive.UI
 
         void Apply(UIButton b, Image slash, Image icon, bool on)
         {
-            if (on) b.UseSet(_art != null ? _art.toggleOn : null, _art != null ? _art.toggleOnPressed : null);
-            else b.UseSet(_art != null ? _art.toggleOff : null, _art != null ? _art.toggleOffPressed : null);
+            var art = SlantArt.Load(); b.UseSet(on ? art.roundButton : art.roundButtonOff, null);
             slash.gameObject.SetActive(!on);
-            icon.color = on ? Color.white : new Color(1f, 1f, 1f, 0.7f);
+            icon.color = on ? Color.white : new Color(0.55f, 0.55f, 0.55f, 1f);
         }
 
         /// <summary>Every button the player can press while the screen is open (visible ones only): used by the layout tests.</summary>

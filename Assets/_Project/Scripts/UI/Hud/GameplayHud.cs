@@ -46,7 +46,7 @@ namespace RealDrive.UI
         public HudMinimapView minimap;
         public ToastView toast;
         [SerializeField] Sprite faceHappy, faceNeutral, faceAngry;
-        public float threeStarMood = 80f, twoStarMood = 50f;
+        public float threeStarMood = 85f, twoStarMood = 60f;   // not used: the stars follow StarRating
 
         public static readonly Color MoodGreen = new Color(0.35f, 0.85f, 0.2f), MoodYellow = new Color(1f, 0.78f, 0.1f), MoodRed = new Color(0.95f, 0.2f, 0.2f);
         public static readonly Color GearGreen = new Color32(30, 192, 84, 255), GearRed = new Color32(226, 48, 44, 255), StarOff = new Color(0.25f, 0.28f, 0.35f, 1f);
@@ -126,20 +126,23 @@ namespace RealDrive.UI
         {
             if (missionText == null) return;
             string t = HudMath.BannerText(_objective, _timerCritical);
+            // PROMPT_78: "PICK UP:" and "DROP TO:" are gold, as in the approved picture
+            if (t.StartsWith("PICK UP: ", System.StringComparison.Ordinal) || t.StartsWith("DROP TO: ", System.StringComparison.Ordinal)) t = "<color=#FFC21A>" + t.Substring(0, 8) + "</color>" + t.Substring(8);
             if (missionText.text != t) missionText.SetText(t);
         }
 
         public void SetMood(float mood, bool active)
         {
             float shown = active ? mood : 100f;
+            // PROMPT_82: the same star rule as Level Complete, from the unrounded mood
+            int lit = HudMath.StarsFor(Mathf.Clamp(shown, 0f, 100f), RealDrive.Results.StarRating.ThreeStarMood, RealDrive.Results.StarRating.TwoStarMood);
+            if (lit != _stars) { _stars = lit; for (int i = 0; i < stars.Length; i++) if (stars[i] != null) stars[i].color = i < lit ? Color.white : StarOff; }
             int key = Mathf.CeilToInt(Mathf.Clamp(shown, 0f, 100f));
             if (key == _moodKey) return;
             _moodKey = key;
             PaintMood(key);
             if (moodPercent != null) moodPercent.SetText(Percent(key));
             if (moodFace != null) moodFace.sprite = FaceSprite(HudMath.FaceFor(key));
-            int lit = HudMath.StarsFor(key, threeStarMood, twoStarMood);
-            if (lit != _stars) { _stars = lit; for (int i = 0; i < stars.Length; i++) if (stars[i] != null) stars[i].color = i < lit ? Color.white : StarOff; }
         }
 
         /// <summary>Length and gradient of the mood bar fill (only called when the shown percent changes).</summary>
@@ -239,7 +242,7 @@ namespace RealDrive.UI
         }
         /// <summary>The number the countdown shows (0 = GO, negative = none).</summary>
         public int Countdown => _countKey;
-        public void SetHeadlights(bool on) { if (lightsPad != null) lightsPad.SetGlow(on); }
+        public void SetHeadlights(bool on) { if (lightsPad != null) lightsPad.SetOn(on); }
         public void SetIndicatorGlow(bool leftOn, bool rightOn) { if (indicatorLeftPad != null) indicatorLeftPad.SetGlow(leftOn); if (indicatorRightPad != null) indicatorRightPad.SetGlow(rightOn); }
         public void ShowToast(string text) { if (toast != null) toast.Show(text); }
         public void SetMinimap(bool on) { if (minimap != null) Active(minimap.gameObject, on); }

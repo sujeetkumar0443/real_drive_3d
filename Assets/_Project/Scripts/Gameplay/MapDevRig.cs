@@ -67,6 +67,7 @@ namespace RealDrive.Gameplay
             Log($"traffic after 8 s: {(trafficMgr != null ? trafficMgr.ActiveCount : -1)} / {(trafficMgr != null ? trafficMgr.MaxCars : -1)} cars (pool {(trafficMgr != null ? trafficMgr.PoolSize : -1)})");
 
             if (_mode == "city55") { yield return City55(spawner, cam, tod, lighting, trafficMgr); Finish(); yield break; }
+            if (_mode == "drive80") { yield return Drive80(spawner, cam, chase); Finish(); yield break; }
             if (_mode == "stills44") { yield return Stills44(spawner, cam); Finish(); yield break; }
             if (_mode == "drive42") { yield return Drive42(spawner, trafficMgr); Finish(); yield break; }
             if (_mode == "stills42") { yield return Stills42(spawner, cam, tod, chase, lod, instancer, lighting, trafficMgr); Finish(); yield break; }
