@@ -45,6 +45,7 @@ namespace RealDrive.UI
         public bool CoinsOpen => _coins != null && _screens != null && _screens.Top == _coins;
 
         // ------------------------------------------------------------------ build
+        static readonly Color Blue = SlantKit.Hex(0x40aaff), Purple = SlantKit.Hex(0xba6eff), Green = SlantKit.Hex(0x46d76e);
         static readonly Vector2 TL = new Vector2(0f, 1f), TR = Vector2.one, BL = Vector2.zero, BR = new Vector2(1f, 0f), MID = new Vector2(0.5f, 0.5f);
 
         public static MainMenuScreen Build(UITheme t, Transform parent)
@@ -61,14 +62,14 @@ namespace RealDrive.UI
             BuildTopBar(t, art, s, safe);
             BuildTitle(t, art, s, safe);
 
-            s.garageButton = Row(t, art, s, safe, "Garage", art.iconGarage, "GARAGE", 346f, 0.55f, true, 2f * ShimmerStagger);
+            s.garageButton = Row(t, art, s, safe, "Garage", art.iconGarageWhite, art.bluePlate, Blue, "GARAGE", 346f, 0.55f, true, 2f * ShimmerStagger);
             Subtitle(art, s.garageButton.transform, "Small", "CHOOSE YOUR CAR");
-            s.dailyButton = Row(t, art, s, safe, "DailyReward", art.iconGift, "DAILY REWARD", 450f, 0.67f, true, ShimmerStagger);
+            s.dailyButton = Row(t, art, s, safe, "DailyReward", art.iconGiftWhite, art.purplePlate, Purple, "DAILY REWARD", 450f, 0.67f, true, ShimmerStagger);
             s.readyBadge = Subtitle(art, s.dailyButton.transform, "Ready", "YOUR GIFT IS READY").gameObject;
             s.nextRewardText = Subtitle(art, s.dailyButton.transform, "NextReward", ""); s.nextRewardText.gameObject.SetActive(false);
             var ring = SlantKit.Icon("BadgeRing", s.dailyButton.transform, t.circle, 346f, 12f, 20f, 20f); ring.color = SlantKit.Ink;
             s.dailyBadge = SlantKit.Icon("Badge", ring.transform, t.circle, 2f, 2f, 16f, 16f); s.dailyBadge.color = new Color(0.95f, 0.15f, 0.18f);
-            s.coinsButton = Row(t, art, s, safe, "GetCoins", art.iconVideo, "GET COINS", 554f, 0.79f, false, 0f);
+            s.coinsButton = Row(t, art, s, safe, "GetCoins", art.iconVideoWhite, art.greenButton, Green, "GET COINS", 554f, 0.79f, false, 0f);
             Subtitle(art, s.coinsButton.transform, "Small", "WATCH AND EARN");
 
             BuildStart(t, art, s, safe);
@@ -118,10 +119,10 @@ namespace RealDrive.UI
             SlantKit.Sweep(t, chip.transform, SlantKit.Slant, 3.2f, 0.7f);
 
             var coins = SlantKit.ValueChip(t, art, safe, "CoinsChip", 138f, 30f, 276f, 62f, art.iconCoin, 36f, 3.35f, out s.coinsText, 48f); s.fx.Slide(coins.rectTransform, 0.2f, 0f, Drop);
-            var plus = SlantKit.Pic("Plus", coins.transform, art.gold); SlantKit.PutCentred(plus.rectTransform, TR, 20f, 11f, 44f, 40f); s.plusButton = SlantKit.MakeButton(plus, 11f, art.goldDisabled);
+            var plus = SlantKit.Pic("Plus", coins.transform, art.greenButton); SlantKit.PutCentred(plus.rectTransform, TR, 20f, 11f, 44f, 40f); s.plusButton = SlantKit.MakeButton(plus, 11f, art.goldDisabled);
             SlantKit.Icon("Icon", plus.transform, art.iconPlus, 10f, 8f, 24f, 24f);
 
-            s.gearButton = SlantKit.GlassButton(art, "SettingsGear", safe, TR, 52f, 30f, 78f, 62f); SlantKit.Icon("Icon", s.gearButton.transform, art.iconGear, 22f, 14f, 34f, 34f); s.fx.Slide((RectTransform)s.gearButton.transform, 0.3f, 0f, Drop);
+            s.gearButton = SlantKit.GlassButton(art, "SettingsGear", safe, TR, 52f, 30f, 78f, 62f); var gear = s.gearButton.GetComponent<Image>(); gear.sprite = art.bluePlate; s.gearButton.SetupSprites(art.bluePlate, null, null); SlantKit.Plate(gear, SlantKit.Slant); SlantKit.Icon("Icon", s.gearButton.transform, art.iconGear, 22f, 14f, 34f, 34f); s.fx.Slide((RectTransform)s.gearButton.transform, 0.3f, 0f, Drop);
         }
 
         static void BuildTitle(UITheme t, SlantArt art, MainMenuScreen s, RectTransform safe)
@@ -135,11 +136,13 @@ namespace RealDrive.UI
         }
 
         /// <summary>A menu row: glass, gold left edge, icon, title. The subtitle is added by the caller.</summary>
-        static UIButton Row(UITheme t, SlantArt art, MainMenuScreen s, RectTransform safe, string name, Sprite icon, string title, float y, float delay, bool main, float offset)
+        static UIButton Row(UITheme t, SlantArt art, MainMenuScreen s, RectTransform safe, string name, Sprite icon, Sprite tile, Color colour, string title, float y, float delay, bool main, float offset)
         {
             const float W = 390f, H = 92f;
             var b = SlantKit.GlassButton(art, name, safe, TL, 52f, y, W, H); s.fx.Slide((RectTransform)b.transform, delay, -500f * SlantKit.U, 0f);
-            SlantKit.Put(SlantKit.Pic("Edge", b.transform, art.rowAccent).rectTransform, 0f, 0f, 20.8f, H);
+            var wash = SlantKit.Pic("Wash", b.transform, art.fadeRight, new Color(colour.r, colour.g, colour.b, 0.55f)); SlantKit.Plate(wash, SlantKit.Slant); SlantKit.Put(wash.rectTransform, 0f, 0f, W, H);
+            var box = SlantKit.Pic("Tile", b.transform, tile); SlantKit.Plate(box, SlantKit.Slant); SlantKit.Put(box.rectTransform, 0f, 0f, 96f, H);
+            var line = b.transform.Find("TopLine").GetComponent<Image>(); line.sprite = art.white; line.color = colour;
             SlantKit.Icon("Icon", b.transform, icon, 34f, 22f, 50f, 48f);
             b.label = SlantKit.Text(art, "Title", b.transform, title, SlantWeight.Black, 40f, Color.white, TextAlignmentOptions.Left, 1f); SlantKit.Put(b.label.rectTransform, 104f, 13f, 262f, 44f);
             if (main) SlantKit.MainSweep(t, b, art.glass, SlantKit.Slant, 160f, RowCycle, RowSweep, 0.16f, offset); else SlantKit.Sweep(t, b.transform, SlantKit.Slant, 2.44f, RowSweep, 90f, 0.12f, RowCycle);
@@ -178,6 +181,7 @@ namespace RealDrive.UI
         public void Bind(ProfileService profiles, ISaveService save, ISceneLoader loader)
         {
             _profiles = profiles; _save = save; _loader = loader; _bound = true;
+            MainMenuFlow.GarageFromStart = false;
             Wire(); Refresh();
         }
 

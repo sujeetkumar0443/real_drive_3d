@@ -39,16 +39,21 @@ namespace RealDrive.UI
         static readonly Color Pale = new Color(0.87f, 0.9f, 0.94f), Muted = new Color(0.6f, 0.64f, 0.72f);
 
         /// <summary>One tall card of layout_05: header, gold line, amount, two lines and a button. The pictures are added by the caller.</summary>
-        static RectTransform Card(UITheme t, SlantArt art, Transform parent, string name, float x, float delay, int order, string header, string amount, string line1, string line2, string buttonName, string button, out TextMeshProUGUI amountText, out TextMeshProUGUI text1, out TextMeshProUGUI text2, out UIButton b, SlantFx fx)
+        static RectTransform Card(UITheme t, SlantArt art, Transform parent, string name, Sprite head, Sprite plate, Color colour, Color ink, float x, float delay, int order, string header, string amount, string line1, string line2, string buttonName, string button, out TextMeshProUGUI amountText, out TextMeshProUGUI text1, out TextMeshProUGUI text2, out UIButton b, SlantFx fx)
         {
             var root = UiFactory.CreateRect(name, parent); SlantKit.Put(root, x, 148f, 420f, 590f); fx.Slide(root, delay, 0f, -625f);
             var frame = SlantKit.Pic("Frame", root, art.cardBox); frame.type = Image.Type.Sliced; frame.pixelsPerUnitMultiplier = 1f / SlantKit.U; UiFactory.Stretch(frame.rectTransform);
-            SlantPage.Line(art, "HeaderText", root, header, 16f, 22f, 388f, 42f, 36f, SlantKit.Gold, 2f);
-            SlantKit.Put(SlantKit.Pic("Rule", root, art.goldFade).rectTransform, 60f, 76f, 300f, 3f);
+            var wash = SlantKit.Pic("Wash", root, art.fadeDown, new Color(colour.r, colour.g, colour.b, 0.38f)); SlantKit.Put(wash.rectTransform, 2f, 80f, 416f, 265f);
+            SlantKit.Put(SlantKit.Pic("Head", root, head).rectTransform, 0f, 0f, 420f, 80f);
+            SlantPage.Line(art, "HeaderText", root, header, 16f, 20f, 388f, 42f, 36f, ink, 2f);
+            void Edge(string side, float ex, float ey, float w, float h) => SlantKit.Put(SlantKit.Pic(side, root, art.white, colour).rectTransform, ex, ey, w, h);
+            Edge("Top", 0f, 0f, 420f, 3f); Edge("Bottom", 0f, 587f, 420f, 3f); Edge("Left", 0f, 0f, 3f, 590f); Edge("Right", 417f, 0f, 3f, 590f);
             amountText = SlantPage.Line(art, "Amount", root, amount, 14f, 318f, 392f, 90f, 82f, Color.white, 1f);
             text1 = SlantPage.Line(art, "Line1", root, line1, 14f, 414f, 392f, 36f, 28f, Pale, 1f);
             text2 = SlantPage.Line(art, "Line2", root, line2, 14f, 452f, 392f, 30f, 22f, Muted, 2f);
-            b = SlantKit.GoldButton(art, buttonName, root, button, TL, 60f, 494f, 300f, 74f, 44f, 24f); SlantKit.Sweep(t, b.transform, 24f, 1.9f + order * 0.14f, 0.7f, 90f, 0.35f);
+            b = SlantKit.GoldButton(art, buttonName, root, button, TL, 60f, 494f, 300f, 74f, 44f, 24f);
+            if (plate != art.gold) { var face = b.GetComponent<Image>(); face.sprite = plate; b.SetupSprites(plate, null, art.goldDisabled); SlantKit.Plate(face, 24f); b.label.color = Color.white; }
+            SlantKit.Sweep(t, b.transform, 24f, 1.9f + order * 0.14f, 0.7f, 90f, 0.35f);
             SlantKit.Sweep(t, root, 0f, 1.6f + order * 0.14f, 0.7f, 90f, 0.07f);
             return root;
         }
@@ -73,11 +78,11 @@ namespace RealDrive.UI
             s.titleText = SlantPage.Title(art, s.fx, content, "FREE COINS", 28f);
             s.fit.targets = new[] { content, (RectTransform)s.backButton.transform, chip.rectTransform };
 
-            var ad = Card(t, art, content, "WatchAd", 100f, 0.35f, 0, "WATCH AD", "+" + CoinAdRewards.CoinsPerAd, "WATCH A SHORT VIDEO", LeftText(CoinAdRewards.AdsPerDay), "Watch", "WATCH", out s.adAmount, out _, out s.adLeft, out s.watchButton, s.fx);
+            var ad = Card(t, art, content, "WatchAd", art.greenHead, art.greenButton, SlantKit.Hex(0x46d76e), Color.white, 100f, 0.35f, 0, "WATCH AD", "+" + CoinAdRewards.CoinsPerAd, "WATCH A SHORT VIDEO", LeftText(CoinAdRewards.AdsPerDay), "Watch", "WATCH", out s.adAmount, out _, out s.adLeft, out s.watchButton, s.fx);
             Art(ad, "Camera", art.camera, 65f, 103f, 250f, 190f, 0f); Art(ad, "Coin", art.coin, 273f, 217f, 86f, 86f, 1f);
-            var daily = Card(t, art, content, "DailyReward", 558f, 0.49f, 1, "DAILY REWARD", "+100", "DAY 1 OF 7", "COME BACK EVERY DAY", "Claim", "CLAIM", out s.dailyAmount, out s.dailyDay, out s.dailyNote, out s.claimButton, s.fx);
+            var daily = Card(t, art, content, "DailyReward", art.purpleHead, art.purplePlate, SlantKit.Hex(0xba6eff), Color.white, 558f, 0.49f, 1, "DAILY REWARD", "+100", "DAY 1 OF 7", "COME BACK EVERY DAY", "Claim", "CLAIM", out s.dailyAmount, out s.dailyDay, out s.dailyNote, out s.claimButton, s.fx);
             Art(daily, "Pouch", art.pouch, 85f, 98f, 250f, 200f, 2f);
-            var level = Card(t, art, content, "TaxiLevel", 1016f, 0.63f, 2, "PLAY A TAXI LEVEL", "UP TO +930", "MORE STARS, MORE COINS", "HAPPY PASSENGERS PAY A BONUS", "Play", "PLAY", out s.levelAmount, out _, out _, out s.playButton, s.fx);
+            var level = Card(t, art, content, "TaxiLevel", art.goldHead, art.gold, SlantKit.Gold, SlantKit.Ink, 1016f, 0.63f, 2, "PLAY A TAXI LEVEL", "UP TO +930", "MORE STARS, MORE COINS", "HAPPY PASSENGERS PAY A BONUS", "Play", "PLAY", out s.levelAmount, out _, out _, out s.playButton, s.fx);
             Art(level, "Car", art.cityTaxi, 45f, 95f, 330f, 206f, 3f);
 
             var note = SlantKit.Glass(art, "Note", content, SlantKit.Slant, true); SlantKit.Put(note.rectTransform, 418f, 772f, 700f, 58f); SlantPage.GoldLine(note.transform); s.note = note.gameObject; s.fx.Slide(note.rectTransform, 0.9f, 0f, -150f);

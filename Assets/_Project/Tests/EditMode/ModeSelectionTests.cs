@@ -124,9 +124,10 @@ namespace RealDrive.Tests
 
         [Test] public void MainMenuStart_OpensModeSelection()
         {
-            Assert.AreEqual(SceneNames.ModeSelection, MainMenuFlow.PlayTarget);
+            Assert.AreEqual(SceneNames.Garage, MainMenuFlow.PlayTarget);
             var l = new FakeLoader(); Assert.IsTrue(MainMenuFlow.OnPlay(l));
-            Assert.AreEqual(SceneNames.Loading, l.Loaded); Assert.AreEqual(SceneNames.ModeSelection, LoadingFlow.Target);
+            Assert.AreEqual(SceneNames.Loading, l.Loaded); Assert.AreEqual(SceneNames.Garage, LoadingFlow.Target);
+            Assert.IsTrue(ModeSelectionFlow.OnBack(l)); Assert.AreEqual(SceneNames.Garage, LoadingFlow.Target, "back to the Garage on the START way");
         }
 
         [Test] public void SceneExists_InBuildSettings_AfterMainMenu()

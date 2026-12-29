@@ -150,7 +150,7 @@ namespace RealDrive.Tests
             public bool Load(string sceneName) { Loaded = sceneName; return true; }
         }
 
-        [SetUp] public void SetUp() { _dir = Path.Combine(Path.GetTempPath(), "rd_gar_" + Guid.NewGuid().ToString("N")); UIShimmer.ResetForTests(); }
+        [SetUp] public void SetUp() { _dir = Path.Combine(Path.GetTempPath(), "rd_gar_" + Guid.NewGuid().ToString("N")); UIShimmer.ResetForTests(); MainMenuFlow.ResetToDefault(); }
 
         [TearDown] public void TearDown()
         {
@@ -265,7 +265,7 @@ namespace RealDrive.Tests
         {
             var l = new FakeLoader(); var s = Make(l);
             Assert.AreEqual("CAR SELECTION", s.titleText.text); Assert.AreEqual("ALEX", s.nameText.text); Assert.AreEqual("12,450", s.coinsText.text); StringAssert.StartsWith("LEVEL 1 | GEN:", s.levelText.text);
-            Assert.IsNotNull(s.plusButton);   // "+" opens Free Coins: tested in play mode (Prompt77PlayTests)
+            s.plusButton.Click(); Assert.AreEqual("COMING SOON", s.toast.text.text); Assert.IsTrue(s.toast.IsShowing);
             foreach (var b in s.GetComponentsInChildren<UIButton>(true)) { Assert.AreNotEqual("Upgrade", b.name); Assert.AreNotEqual("Customization", b.name); }
             Assert.IsNull(l.Loaded);
             s.backButton.Click(); Assert.AreEqual(SceneNames.Loading, l.Loaded); Assert.AreEqual(SceneNames.MainMenu, LoadingFlow.Target);

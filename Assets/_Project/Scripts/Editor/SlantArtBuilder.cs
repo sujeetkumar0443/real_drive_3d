@@ -101,6 +101,13 @@ namespace RealDrive.EditorTools
             a.cardEdge = Plate("card_edge", (u, d) => Color.Lerp(C(0xffe08a), C(0xb97a00), d));
             a.steelEdge = Plate("steel_edge", (u, d) => Color.Lerp(C(0x8b96a8), C(0x353d4b), d));
             a.plate = Plate("plate", (u, d) => Grad(d, (0f, C(0xffe27a)), (0.55f, C(0xffbe0b)), (1f, C(0xd98f00))));
+            a.bluePlate = Plate("blue_plate", (u, d) => Grad(d, (0f, C(0x40aaff)), (1f, C(0x0e56be))));
+            a.purplePlate = Plate("purple_plate", (u, d) => Grad(d, (0f, C(0xba6eff)), (1f, C(0x6424b2))));
+            Sprite Head(string name, int top, int bottom) => Save(name, UiKitPaint.Paint(8, 64, (x, y) => Color.Lerp(C(bottom), C(top), y / 64f)));
+            a.greenHead = Head("green_head", 0x46d76e, 0x0c843e); a.purpleHead = Head("purple_head", 0xba6eff, 0x6424b2); a.goldHead = Head("gold_head", 0xffd63c, 0xf5a000);
+            a.white = Save("white", UiKitPaint.Paint(8, 8, (x, y) => Color.white));
+            a.fadeRight = Plate("fade_right", (u, d) => new Color(1f, 1f, 1f, 1f - u));
+            a.fadeDown = Save("fade_down", UiKitPaint.Paint(8, 128, (x, y) => new Color(1f, 1f, 1f, y / 128f)));
             a.topLine = Save("top_line", UiKitPaint.Paint(128, 4, (x, y) => C(0xffd257, Mathf.Lerp(1f, 0.1f, x / 128f))));
             a.rowAccent = Save("row_accent", UiKitPaint.Paint(52, 184, (x, y) => { float left = 45f * y / 184f; return x >= left && x <= left + 7f ? C(0xffc21a) : None; }));   // 2 texels per unit: 22.5 units of slant, 3.5 wide
             a.checker = Save("checker", UiKitPaint.Paint(185, 165, (x, y) => (((int)(x / 27.5f) + (int)((165f - y) / 27.5f)) & 1) == 1 ? C(0xffc21a) : C(0x10131a)));
@@ -180,9 +187,9 @@ namespace RealDrive.EditorTools
         static void Icons(SlantArt a)
         {
             Color gold = C(0xffc21a); Texture2D Svg(string path, float w, float h, float scale, Color c) => Shape(path, 0f, 0f, w, h, scale, (x, y) => c);
-            a.iconGarage = Save("icon_garage", Svg("M 2 9 l 10 -6 l 10 6 v 12 h -3 v -9 H 5 v 9 H 2 z M 7 14 h 10 v 7 h -2 v -2 H 9 v 2 H 7 z", 24f, 24f, 5f, gold));
-            a.iconGift = Save("icon_gift", Svg("M 3 8 h 18 v 4 H 3 z M 4 13 h 7 v 9 H 4 z M 13 13 h 7 v 9 h -7 z M 12 7 C 9 0 3 4 8 7 z M 12 7 c 3 -7 9 -3 4 0 z", 24f, 24f, 5f, gold));
-            a.iconVideo = Save("icon_video", Svg("M 2 5 h 20 v 14 H 2 z M 10 8 v 8 l 6 -4 z", 24f, 24f, 5f, gold));
+            a.iconGarage = Save("icon_garage", Svg("M 2 9 l 10 -6 l 10 6 v 12 h -3 v -9 H 5 v 9 H 2 z M 7 14 h 10 v 7 h -2 v -2 H 9 v 2 H 7 z", 24f, 24f, 5f, gold)); a.iconGarageWhite = Save("icon_garage_white", Svg("M 2 9 l 10 -6 l 10 6 v 12 h -3 v -9 H 5 v 9 H 2 z M 7 14 h 10 v 7 h -2 v -2 H 9 v 2 H 7 z", 24f, 24f, 5f, Color.white));
+            a.iconGift = Save("icon_gift", Svg("M 3 8 h 18 v 4 H 3 z M 4 13 h 7 v 9 H 4 z M 13 13 h 7 v 9 h -7 z M 12 7 C 9 0 3 4 8 7 z M 12 7 c 3 -7 9 -3 4 0 z", 24f, 24f, 5f, gold)); a.iconGiftWhite = Save("icon_gift_white", Svg("M 3 8 h 18 v 4 H 3 z M 4 13 h 7 v 9 H 4 z M 13 13 h 7 v 9 h -7 z M 12 7 C 9 0 3 4 8 7 z M 12 7 c 3 -7 9 -3 4 0 z", 24f, 24f, 5f, Color.white));
+            a.iconVideo = Save("icon_video", Svg("M 2 5 h 20 v 14 H 2 z M 10 8 v 8 l 6 -4 z", 24f, 24f, 5f, gold)); a.iconVideoWhite = Save("icon_video_white", Svg("M 2 5 h 20 v 14 H 2 z M 10 8 v 8 l 6 -4 z", 24f, 24f, 5f, Color.white));
             a.iconBack = Save("icon_back", Svg("M 16 0 L 0 16 l 16 16 v -10 h 20 V 10 H 16 z", 36f, 32f, 2.5f, gold));
             a.iconNext = Save("icon_next", Svg("M 20 0 L 36 16 l -16 16 v -10 H 0 V 10 H 20 z", 36f, 32f, 2.5f, gold));
             const string Lock = "M 3 13 V 9 a 9 9 0 0 1 18 0 v 4 h 2 v 17 H 1 V 13 z M 7 13 h 10 V 9 A 5 5 0 0 0 7 9 z";

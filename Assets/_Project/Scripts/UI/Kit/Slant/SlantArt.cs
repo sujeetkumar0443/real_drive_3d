@@ -45,6 +45,10 @@ namespace RealDrive.UI
         public Sprite dialogBox, redButton, portraitBox, portraitBoxOn, flagRing, flagRingOn, flagGloss, dotGloss, dotRing;
         public Sprite iconShield, iconCross, iconLeft, iconRight;
 
+        [Header("Screen colours: blue = garage and settings, purple = daily reward, green = coins")]
+        public Sprite bluePlate, purplePlate, greenHead, purpleHead, goldHead, white, fadeRight, fadeDown;
+        public Sprite iconGarageWhite, iconGiftWhite, iconVideoWhite;
+
         static SlantArt _cached;
         public static SlantArt Load() { if (_cached == null) _cached = Resources.Load<SlantArt>(ResourceName); return _cached; }
 

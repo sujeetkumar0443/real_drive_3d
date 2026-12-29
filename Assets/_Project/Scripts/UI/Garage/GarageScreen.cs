@@ -23,7 +23,7 @@ namespace RealDrive.UI
         /// <summary>Layout pixels from the right edge at which the SPECIFICATION panel and the button begin, with a little air.</summary>
         public const float RightColumn = 340f;
 
-        public const string ComingSoon = "COMING SOON", NotEnough = "NOT ENOUGH COINS", Unlocked = "CAR UNLOCKED", SelectText = "SELECT", SelectedText = "SELECTED";
+        public const string NextText = "NEXT >>", ComingSoon = "COMING SOON", NotEnough = "NOT ENOUGH COINS", Unlocked = "CAR UNLOCKED", SelectText = "SELECT", SelectedText = "SELECTED";
         public static readonly string[] StatLabels = { "SPEED", "POWER", "HANDLING", "ACCELERATION" };
 
         public CarDragArea dragArea;
@@ -189,7 +189,7 @@ namespace RealDrive.UI
             viewer = carViewer;
             if (dragArea != null) dragArea.viewer = carViewer;
             if (_theme == null) _theme = UITheme.Load();
-            Wire();
+            Wire(); StyleNext();
             Thumbnails(); OneSheet();
             RefreshDriver();
             Preview(_cars.Selected, false);
@@ -299,7 +299,23 @@ namespace RealDrive.UI
             _screens.Pop(); Refresh();
         }
 
-        public void Select() { if (_cars.Select(_preview)) Refresh(); }
+        /// <summary>Opened by START: the SELECT button becomes a green NEXT.</summary>
+        void StyleNext()
+        {
+            if (!MainMenuFlow.GarageFromStart) return;
+            var art = SlantArt.Need(); var face = selectButton.GetComponent<Image>();
+            face.sprite = art.greenButton; selectButton.SetupSprites(art.greenButton, null, art.greenButton); SlantKit.Plate(face, 20f);
+            selectLabel.color = Color.white; SlantKit.Put(selectLabel.rectTransform, 24f, 14f, 264f, 64f);
+            SlantKit.MainSweep(_theme, selectButton, art.greenButton, 20f, 120f, 3f, 0.9f, 0.55f, 0.6f);
+        }
+
+        public void Select()
+        {
+            if (!MainMenuFlow.GarageFromStart) { if (_cars.Select(_preview)) Refresh(); return; }
+            if (!_cars.IsOwned(_preview)) return;
+            _cars.Select(_preview); Refresh();
+            LoadingFlow.Go(_loader, SceneNames.ModeSelection);
+        }
 
         public void Buy()
         {
@@ -320,9 +336,10 @@ namespace RealDrive.UI
             buyButton.gameObject.SetActive(!owned);
             priceText.text = car.price.ToString("N0", CultureInfo.InvariantCulture);
             selectButton.gameObject.SetActive(owned);
-            selectButton.Interactable = !isSelected;
-            selectLabel.text = isSelected ? SelectedText : SelectText;
-            selectButton.icon.enabled = isSelected;
+            bool next = MainMenuFlow.GarageFromStart;
+            selectButton.Interactable = next || !isSelected;
+            selectLabel.text = next ? NextText : isSelected ? SelectedText : SelectText;
+            selectButton.icon.enabled = !next && isSelected;
             foreach (var card in cards)
                 card.SetState(!_cars.IsOwned(card.carId) ? CarCardState.Locked : card.carId == selected ? CarCardState.Selected : CarCardState.Owned);
         }

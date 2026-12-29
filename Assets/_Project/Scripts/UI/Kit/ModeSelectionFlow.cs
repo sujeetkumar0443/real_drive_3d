@@ -35,6 +35,6 @@ namespace RealDrive.UI
             return LoadingFlow.Go(loader, TargetFor(mode));
         }
 
-        public static bool OnBack(ISceneLoader loader) => LoadingFlow.Go(loader, BackTarget);
+        public static bool OnBack(ISceneLoader loader) => LoadingFlow.Go(loader, MainMenuFlow.GarageFromStart ? SceneNames.Garage : BackTarget);
     }
 }

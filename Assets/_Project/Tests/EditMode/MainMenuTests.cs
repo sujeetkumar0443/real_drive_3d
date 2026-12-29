@@ -73,7 +73,7 @@ namespace RealDrive.Tests
         {
             var l = new FakeLoader(); var s = Make(l);
             s.playButton.Click();
-            Assert.AreEqual(SceneNames.Loading, l.Loaded); Assert.AreEqual(SceneNames.ModeSelection, LoadingFlow.Target);
+            Assert.AreEqual(SceneNames.Loading, l.Loaded); Assert.AreEqual(SceneNames.Garage, LoadingFlow.Target); Assert.IsTrue(MainMenuFlow.GarageFromStart);
             MainMenuFlow.PlayTarget = SceneNames.WorldTest; s.playButton.Click(); Assert.AreEqual(SceneNames.WorldTest, LoadingFlow.Target);
         }
 
@@ -191,7 +191,7 @@ namespace RealDrive.Tests
         [Test] public void CardIcons_AreReplaceableSlots_FilledFromTheLibrary()
         {
             var s = Make(new FakeLoader()); var art = SlantArt.Load(); Sprite Icon(Component of) => of.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite;   // PROMPT_73: the icons are fields of SlantArt
-            Assert.IsNotNull(art.iconGarage); Assert.AreSame(art.iconGarage, Icon(s.garageButton)); Assert.IsNotNull(art.iconGift); Assert.AreSame(art.iconGift, Icon(s.dailyButton)); Assert.IsNotNull(art.iconVideo); Assert.AreSame(art.iconVideo, Icon(s.coinsButton));
+            Assert.IsNotNull(art.iconGarageWhite); Assert.AreSame(art.iconGarageWhite, Icon(s.garageButton)); Assert.IsNotNull(art.iconGiftWhite); Assert.AreSame(art.iconGiftWhite, Icon(s.dailyButton)); Assert.IsNotNull(art.iconVideoWhite); Assert.AreSame(art.iconVideoWhite, Icon(s.coinsButton));
             Assert.IsNotNull(art.iconGear); Assert.AreSame(art.iconGear, Icon(s.gearButton)); Assert.IsNotNull(art.iconPlus); Assert.AreSame(art.iconPlus, Icon(s.plusButton));
             Assert.IsNotNull(art.iconCoin); Assert.AreSame(art.iconCoin, Icon(s.coinsText.transform.parent), "coins chip uses the coin icon");
         }
