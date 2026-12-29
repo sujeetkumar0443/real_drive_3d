@@ -69,7 +69,8 @@ namespace RealDrive.Tests
             drag.delta = new Vector2(200f, 0f); drag.position += drag.delta; ExecuteEvents.Execute(screen.dragArea.gameObject, drag, ExecuteEvents.dragHandler);
             Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(yaw, viewer.Rotator.Angle)), 5f); ExecuteEvents.Execute(screen.dragArea.gameObject, drag, ExecuteEvents.pointerUpHandler); Step("drag turns the car");
 
-            Tap(screen.plusButton); yield return Wait(0.5f); Assert.IsTrue(screen.toast.gameObject.activeSelf); Step("+: " + screen.toast.GetComponentInChildren<TMPro.TextMeshProUGUI>().text);
+            Tap(screen.plusButton); yield return Wait(0.8f); Assert.IsTrue(screen.CoinsOpen); Step("+: Free Coins open");
+            Object.FindAnyObjectByType<RealDrive.UI.GetCoinsScreen>().GoBack(); yield return Wait(0.8f); Assert.IsFalse(screen.CoinsOpen); Step("+: back in the Garage");
             Tap(screen.cards[4].button); yield return Wait(0.4f); Tap(screen.buyButton); yield return Wait(0.4f);
             Assert.IsTrue(screen.buyButton.gameObject.activeSelf); Assert.AreEqual("12,000", screen.coinsText.text); Step("PATROL 73, BUY without enough coins: nothing bought");
             Tap(screen.cards[1].button); yield return Wait(0.4f); Tap(screen.buyButton); yield return Wait(0.5f);

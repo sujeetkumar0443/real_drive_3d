@@ -300,6 +300,9 @@ namespace RealDrive.EditorTools
         {
             var host = new GameObject("PrefabHost", typeof(RectTransform)); host.AddComponent<Canvas>(); host.AddComponent<CanvasScaler>();
             var screen = GarageScreen.Build(theme, host.transform, catalog);
+            var coins = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/UI/GetCoinsScreen.prefab");
+            if (coins == null) throw new Exception("Run Real Drive > UI > Build Main Menu Screen first.");
+            screen.getCoinsPrefab = coins.GetComponent<GetCoinsScreen>();
             var prefab = PrefabUtility.SaveAsPrefabAsset(screen.gameObject, PrefabPath);
             UnityEngine.Object.DestroyImmediate(host);
 

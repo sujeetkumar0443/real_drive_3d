@@ -38,6 +38,8 @@ namespace RealDrive.UI
         public List<GarageCardView> cards = new List<GarageCardView>();
         public GarageCarViewer viewer;
 
+        [Tooltip("FREE COINS: opened by +. Set by Real Drive > UI > Build Garage Screen.")] public GetCoinsScreen getCoinsPrefab;
+        GetCoinsScreen _coins; UIScreenManager _screens;
         [SerializeField] UITheme _theme;
         CarService _cars; ProfileService _profiles; ISceneLoader _loader;
         readonly float[] _from = new float[4], _to = new float[4];
@@ -50,6 +52,7 @@ namespace RealDrive.UI
         public CarService Cars => _cars;
         public string PreviewId => _preview;
         public bool IsBound => _bound;
+        public bool CoinsOpen => _coins != null && _screens != null && _screens.Top == _coins;
         public float BarTarget(int i) => _to[i];
 
         // ------------------------------------------------------------------ build helpers
@@ -254,7 +257,7 @@ namespace RealDrive.UI
         {
             if (_wired) return; _wired = true;
             backButton.Clicked += () => GoBack();
-            plusButton.Clicked += () => toast.Show(ComingSoon);
+            plusButton.Clicked += () => OpenCoins();
             buyButton.Clicked += Buy;
             selectButton.Clicked += Select;
             foreach (var card in cards) { var id = card.carId; card.button.Clicked += () => Preview(id); }
@@ -272,6 +275,28 @@ namespace RealDrive.UI
             _to[0] = car.speed; _to[1] = car.power; _to[2] = car.handling; _to[3] = car.acceleration;
             _barTime = 0f;
             Refresh();
+        }
+
+        /// <summary>+: the Free Coins screen on top of the Garage, the same screen the Main Menu opens. BACK returns here.</summary>
+        public void OpenCoins()
+        {
+            if (CoinsOpen) return;
+            var gs = GameServices.Instance; ISaveService save = null;
+            if (gs != null) gs.TryGet(out save);
+            if (_screens == null) _screens = FindAnyObjectByType<UIScreenManager>();
+            if (getCoinsPrefab == null || _screens == null || save == null) { Debug.LogError("[Garage] Free Coins cannot open: run Real Drive > UI > Build Garage Screen."); return; }
+            if (_coins == null) { _coins = Instantiate(getCoinsPrefab, transform.parent, false); _coins.name = "GetCoinsScreen"; UiFactory.Stretch((RectTransform)_coins.transform); }
+            _coins.transform.SetAsLastSibling(); Sfx.Play(SfxId.UiOpen, 0.7f);
+            _coins.Bind(_profiles, save, _loader, CloseCoins); _screens.Push(_coins);
+        }
+
+        /// <summary>Back from Free Coins: the coins (and a Day 7 car) are read again from the saved data.</summary>
+        void CloseCoins()
+        {
+            if (!CoinsOpen) return;
+            var gs = GameServices.Instance;
+            if (gs != null && gs.TryGet(out ISaveService save)) _cars = new CarService(_cars.Catalog, save, _profiles);
+            _screens.Pop(); Refresh();
         }
 
         public void Select() { if (_cars.Select(_preview)) Refresh(); }

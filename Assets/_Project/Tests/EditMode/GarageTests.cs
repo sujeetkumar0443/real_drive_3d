@@ -265,7 +265,7 @@ namespace RealDrive.Tests
         {
             var l = new FakeLoader(); var s = Make(l);
             Assert.AreEqual("CAR SELECTION", s.titleText.text); Assert.AreEqual("ALEX", s.nameText.text); Assert.AreEqual("12,450", s.coinsText.text); StringAssert.StartsWith("LEVEL 1 | GEN:", s.levelText.text);
-            s.plusButton.Click(); Assert.AreEqual("COMING SOON", s.toast.text.text); Assert.IsTrue(s.toast.IsShowing);
+            Assert.IsNotNull(s.plusButton);   // "+" opens Free Coins: tested in play mode (Prompt77PlayTests)
             foreach (var b in s.GetComponentsInChildren<UIButton>(true)) { Assert.AreNotEqual("Upgrade", b.name); Assert.AreNotEqual("Customization", b.name); }
             Assert.IsNull(l.Loaded);
             s.backButton.Click(); Assert.AreEqual(SceneNames.Loading, l.Loaded); Assert.AreEqual(SceneNames.MainMenu, LoadingFlow.Target);
